@@ -1,0 +1,562 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#171717">
+<title>RADAR | Micheal & Mercedes</title>
+<style>
+:root{--bg:#f3f1ec;--paper:#fffefa;--ink:#20211f;--muted:#777970;--line:#deddd5;--gold:#a17b36;--gold-soft:#f2ead8;--green:#536b58;--red:#9a554b;--shadow:0 8px 26px rgba(30,30,25,.06)}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 system-ui,-apple-system,Segoe UI,Roboto,Arial,sans-serif}
+header{background:#1d1e1b;color:#f8f5ed;padding:28px max(20px,calc((100vw - 1100px)/2)) 24px;border-bottom:3px solid var(--gold)}
+.eyebrow{text-transform:uppercase;letter-spacing:.19em;font-size:11px;color:#c9b17e;font-weight:700}
+h1{font:500 clamp(30px,5vw,44px)/1.1 Georgia,serif;margin:8px 0 7px;letter-spacing:.01em}
+header p{margin:0;color:#c9c8c0;max-width:680px}
+main{max-width:1100px;margin:24px auto 60px;padding:0 18px}
+.toolbar{display:flex;gap:9px;flex-wrap:wrap;align-items:center;margin-bottom:18px}
+button,.file-label{border:1px solid var(--line);background:var(--paper);color:var(--ink);padding:10px 14px;border-radius:8px;font-weight:650;font-size:13px;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:7px}
+button:hover,.file-label:hover{border-color:var(--gold);background:#fff}
+button.primary{background:var(--ink);border-color:var(--ink);color:white}
+button.primary:hover{background:#383a35}
+button.gold{background:var(--gold);border-color:var(--gold);color:white}
+button.danger{color:var(--red)}
+input[type=file]{display:none}
+.panel{background:var(--paper);border:1px solid var(--line);border-radius:12px;padding:19px;margin-bottom:16px;box-shadow:var(--shadow)}
+.panel-head{display:flex;justify-content:space-between;gap:12px;align-items:flex-start;margin-bottom:12px}
+h2{font:500 23px/1.2 Georgia,serif;margin:0}
+h3{font-size:14px;margin:0 0 8px}
+.small{font-size:12px;color:var(--muted)}
+.meta-grid{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+label.field{display:block;font-size:12px;color:var(--muted);font-weight:650}
+input,select,textarea{font:inherit;color:var(--ink);background:#fff;border:1px solid var(--line);border-radius:7px;padding:10px;width:100%;margin-top:5px;min-width:0}
+textarea{min-height:88px;resize:vertical}
+input:focus,select:focus,textarea:focus{outline:2px solid #d8c49b;border-color:var(--gold)}
+.prompt{padding:13px 14px;border-left:3px solid var(--gold);background:#f8f5ed;border-radius:0 8px 8px 0;margin:12px 0 16px;color:#55564f;font-size:13px}
+.category{border:1px solid var(--line);border-radius:10px;margin:12px 0;overflow:hidden;background:#fff}
+.category summary{list-style:none;cursor:pointer;padding:14px 16px;display:flex;align-items:center;justify-content:space-between;gap:12px;background:#fbfaf6}
+.category summary::-webkit-details-marker{display:none}
+.cat-title{font-weight:750}
+.count{font-size:11px;color:var(--muted);font-weight:600}
+.category-body{padding:14px}
+.item{border:1px solid #e8e6df;border-radius:9px;padding:13px;margin:0 0 12px;background:#fffefa}
+.item-top{display:flex;justify-content:space-between;align-items:center;margin-bottom:10px}
+.item-top strong{font-size:13px;color:var(--green)}
+.item-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.item-grid .wide{grid-column:1/-1}
+.remove{padding:5px 9px;font-size:11px;color:var(--red);border-color:#ead9d5}
+.add{padding:8px 11px;font-size:12px}
+.status{display:inline-block;border-radius:30px;background:var(--gold-soft);padding:3px 8px;color:#765a27;font-size:10px;font-weight:700}
+.steps{display:grid;grid-template-columns:repeat(5,1fr);gap:8px;margin-top:14px}
+.step{background:#f8f6f0;border:1px solid var(--line);border-radius:8px;padding:10px}
+.step b{display:block;font:600 19px Georgia,serif;color:var(--gold);margin-bottom:3px}
+.step span{font-size:11px;font-weight:750}
+.step p{font-size:11px;color:var(--muted);margin:5px 0 0}
+.footer-actions{display:flex;gap:10px;flex-wrap:wrap;justify-content:flex-end;padding:18px 0 0}
+.notice{font-size:12px;color:var(--muted);margin:8px 0 0}
+#message{min-height:18px;color:var(--green);font-size:12px;font-weight:650}
+footer{text-align:center;color:var(--muted);font-size:11px;padding:20px}
+@media(max-width:650px){
+.meta-grid,.item-grid{grid-template-columns:1fr}
+.item-grid .wide{grid-column:auto}
+.steps{grid-template-columns:1fr 1fr}
+.step:last-child{grid-column:1/-1}
+.panel{padding:14px}
+.panel-head{align-items:center}
+}
+@media print{
+body{background:white}
+.toolbar,.footer-actions,.add,.remove{display:none!important}
+.panel{box-shadow:none;break-inside:avoid}
+.category{break-inside:avoid}
+}
+</style>
+</head>
+<body>
+
+<header>
+<div class="eyebrow">A relationship maintenance practice</div>
+<h1>RADAR</h1>
+<p>A recurring check-in for Micheal &amp; Mercedes. Make room for honest review, shared understanding, clear agreements, and reconnection.</p>
+</header>
+
+<main>
+
+<div class="toolbar">
+<button class="primary" id="saveJson">↓ Save check-in as JSON</button>
+<label class="file-label" for="loadJson">↑ Load existing JSON</label>
+<input id="loadJson" type="file" accept=".json,application/json">
+<button id="newCheckin">＋ New check-in</button>
+<button id="printPage">Print</button>
+</div>
+
+<div id="message" role="status" aria-live="polite"></div>
+
+<section class="panel">
+<div class="panel-head">
+<div>
+<h2>Check-in details</h2>
+<div class="small">Set the date and agree on the time you are reviewing.</div>
+</div>
+<span class="status">MICHEAL + MERCEDES</span>
+</div>
+
+<div class="meta-grid">
+<label class="field">Check-in date
+<input id="checkinDate" type="date">
+</label>
+
+<label class="field">Next check-in date
+<input id="nextDate" type="date">
+</label>
+
+<label class="field">Overall relationship temperature
+<select id="temperature">
+<option value="">Choose…</option>
+<option>Connected</option>
+<option>Mostly good</option>
+<option>Strained in places</option>
+<option>Disconnected</option>
+<option>In need of focused attention</option>
+</select>
+</label>
+
+<label class="field">What would make this check-in useful?
+<input id="purpose" placeholder="A shared intention for this conversation">
+</label>
+</div>
+
+<div class="steps">
+<div class="step"><b>R</b><span>REVIEW</span><p>What has happened since last time?</p></div>
+<div class="step"><b>A</b><span>AGENDA</span><p>What needs attention today?</p></div>
+<div class="step"><b>D</b><span>DISCUSS</span><p>Listen, clarify, and understand.</p></div>
+<div class="step"><b>A</b><span>ACTION</span><p>Agree on specific next steps.</p></div>
+<div class="step"><b>R</b><span>RECONNECT</span><p>Close with care and appreciation.</p></div>
+</div>
+</section>
+
+<section class="panel">
+<div class="panel-head">
+<div>
+<h2>Relationship areas</h2>
+<div class="small">Add observations, questions, agreements, and dated actions in any area that matters this time.</div>
+</div>
+</div>
+
+<div class="prompt">
+Use this space to understand each other, not to build a case against each other. Either person can add an item. An action should be specific, mutually understood, and realistic.
+</div>
+
+<div id="categories"></div>
+</section>
+
+<section class="panel">
+<h2>Close the check-in</h2>
+
+<div class="meta-grid" style="margin-top:13px">
+
+<label class="field">What did we understand better?
+<textarea id="understood" placeholder="A point of understanding from this conversation…"></textarea>
+</label>
+
+<label class="field">What do we appreciate about each other today?
+<textarea id="appreciation" placeholder="Name something specific…"></textarea>
+</label>
+
+<label class="field">What should we revisit next time?
+<textarea id="revisit" placeholder="Topics to carry forward…"></textarea>
+</label>
+
+<label class="field">Reconnect plan
+<textarea id="reconnect" placeholder="A small way to reconnect before the next check-in…"></textarea>
+</label>
+
+</div>
+
+<div class="footer-actions">
+<button class="primary" id="saveJsonBottom">Save JSON</button>
+<button class="gold" id="makeIcs">Create calendar deadlines (.ics)</button>
+</div>
+
+<p class="notice">
+The calendar file includes action items with a deadline, plus the next check-in date if one is set. Items without dates are not added.
+</p>
+
+<p class="notice">
+This page does not upload your information to a server. Save the JSON file to keep a copy, then load it again when you return.
+</p>
+</section>
+
+</main>
+
+<footer>RADAR · Micheal &amp; Mercedes · Private, locally handled check-in</footer>
+
+<script>
+const categoryNames = [
+"Work",
+"Money",
+"Family",
+"Travel",
+"Health",
+"Friends",
+"Other relationships",
+"Projects",
+"Sex",
+"Quality time",
+"Conflicts"
+];
+
+const prompts = {
+"Work":"Workload, schedules, career changes, work stress, and how work affects home life.",
+"Money":"Spending, saving, bills, financial goals, transparency, and decisions that affect both of you.",
+"Family":"Family responsibilities, parenting, relatives, boundaries, and shared expectations.",
+"Travel":"Trips, plans, time away, budgets, and the kind of experiences you want together.",
+"Health":"Physical and emotional wellbeing, appointments, routines, support, and capacity.",
+"Friends":"Friendships, social plans, boundaries, and balancing couple time with individual time.",
+"Other relationships":"Boundaries, trust, communication, and expectations involving people outside the relationship.",
+"Projects":"Household, home, creative, and shared projects; ownership, timelines, and follow-through.",
+"Sex":"Desire, intimacy, comfort, consent, communication, and what helps each person feel connected.",
+"Quality time":"Attention, shared activities, affection, rituals, and time without distractions.",
+"Conflicts":"Recurring disagreements, repair after arguments, triggers, unresolved issues, and changed approaches."
+};
+
+const root = document.getElementById('categories');
+let itemCounter = 0;
+
+function makeItem(cat, data={}) {
+const id = ++itemCounter;
+const el = document.createElement('article');
+el.className='item';
+el.dataset.category=cat;
+
+el.innerHTML = `
+<div class="item-top">
+<strong>Discussion / action</strong>
+<button type="button" class="remove" aria-label="Remove item">Remove</button>
+</div>
+
+<div class="item-grid">
+
+<label class="field wide">Topic or observation
+<input data-k="topic" placeholder="What is the specific issue, need, idea, or win?">
+</label>
+
+<label class="field">Raised by
+<select data-k="raisedBy">
+<option value="">Not specified</option>
+<option>Micheal</option>
+<option>Mercedes</option>
+<option>Both</option>
+</select>
+</label>
+
+<label class="field">Type
+<select data-k="type">
+<option value="Discussion">Discussion</option>
+<option value="Agreement">Agreement</option>
+<option value="Action">Action</option>
+<option value="Appreciation">Appreciation</option>
+<option value="Question">Question</option>
+</select>
+</label>
+
+<label class="field wide">Notes / what each person wants understood
+<textarea data-k="notes" placeholder="Describe the situation and each person's perspective."></textarea>
+</label>
+
+<label class="field">Agreed next step
+<input data-k="action" placeholder="Who will do what?">
+</label>
+
+<label class="field">Owner
+<select data-k="owner">
+<option value="">Unassigned / shared</option>
+<option>Micheal</option>
+<option>Mercedes</option>
+<option>Both</option>
+</select>
+</label>
+
+<label class="field">Deadline
+<input data-k="deadline" type="date">
+</label>
+
+<label class="field">Status
+<select data-k="status">
+<option>Open</option>
+<option>Agreed</option>
+<option>In progress</option>
+<option>Done</option>
+<option>Revisit</option>
+</select>
+</label>
+
+</div>
+`;
+
+el.querySelector('.remove').addEventListener('click',()=>{
+el.remove();
+updateCounts();
+});
+
+el.querySelectorAll('[data-k]').forEach(input=>{
+const k=input.dataset.k;
+if(data[k]!==undefined) input.value=data[k];
+});
+
+return el;
+}
+
+function updateCounts(){
+document.querySelectorAll('details.category').forEach(d=>{
+const n=d.querySelectorAll('.item').length;
+d.querySelector('.count').textContent=`${n} ${n===1?'item':'items'}`;
+});
+}
+
+function buildCategories(){
+categoryNames.forEach((cat,i)=>{
+const d=document.createElement('details');
+d.className='category';
+d.open=i<3;
+
+d.innerHTML=`
+<summary>
+<span>
+<span class="cat-title">${cat}</span><br>
+<span class="small">${prompts[cat]}</span>
+</span>
+<span class="count">0 items</span>
+</summary>
+
+<div class="category-body">
+<div class="items"></div>
+<button type="button" class="add">＋ Add to ${cat}</button>
+</div>
+`;
+
+d.querySelector('.add').addEventListener('click',()=>{
+d.querySelector('.items').appendChild(makeItem(cat));
+updateCounts();
+});
+
+root.appendChild(d);
+});
+
+updateCounts();
+}
+
+function collect(){
+const obj={
+schema:"radar-couple-checkin-v1",
+couple:["Micheal","Mercedes"],
+checkinDate:val('checkinDate'),
+nextDate:val('nextDate'),
+temperature:val('temperature'),
+purpose:val('purpose'),
+categories:{},
+closing:{
+understood:val('understood'),
+appreciation:val('appreciation'),
+revisit:val('revisit'),
+reconnect:val('reconnect')
+},
+updatedAt:new Date().toISOString()
+};
+
+categoryNames.forEach(cat=>{
+const d=[...document.querySelectorAll('details.category')]
+.find(x=>x.querySelector('.cat-title').textContent===cat);
+
+obj.categories[cat]=[...d.querySelectorAll('.item')].map(el=>{
+const o={};
+el.querySelectorAll('[data-k]').forEach(input=>{
+o[input.dataset.k]=input.value;
+});
+return o;
+});
+});
+
+return obj;
+}
+
+function val(id){
+return document.getElementById(id).value;
+}
+
+function setVal(id,v){
+document.getElementById(id).value=v??'';
+}
+
+function download(content,name,type){
+const blob=new Blob([content],{type});
+const url=URL.createObjectURL(blob);
+const a=document.createElement('a');
+a.href=url;
+a.download=name;
+document.body.appendChild(a);
+a.click();
+a.remove();
+setTimeout(()=>URL.revokeObjectURL(url),1000);
+}
+
+function saveJson(){
+const data=collect();
+download(
+JSON.stringify(data,null,2),
+`RADAR-Micheal-Mercedes-${data.checkinDate||'checkin'}.json`,
+'application/json'
+);
+message('JSON check-in saved to your device.');
+}
+
+function message(s){
+document.getElementById('message').textContent=s;
+}
+
+function loadData(data){
+if(!data||typeof data!=='object'||!data.categories||typeof data.categories!=='object'){
+throw new Error('This file does not look like a RADAR check-in JSON file.');
+}
+
+['checkinDate','nextDate','temperature','purpose'].forEach(k=>setVal(k,data[k]));
+
+const c=data.closing||{};
+['understood','appreciation','revisit','reconnect'].forEach(k=>setVal(k,c[k]));
+
+categoryNames.forEach(cat=>{
+const d=[...document.querySelectorAll('details.category')]
+.find(x=>x.querySelector('.cat-title').textContent===cat);
+
+d.querySelector('.items').replaceChildren();
+
+(Array.isArray(data.categories[cat])?data.categories[cat]:[])
+.forEach(item=>{
+d.querySelector('.items').appendChild(makeItem(cat,item||{}));
+});
+});
+
+updateCounts();
+message('JSON loaded. Review the imported information before editing or saving.');
+}
+
+function icsEscape(s){
+return String(s||'')
+.replace(/\\/g,'\\\\')
+.replace(/\n/g,'\\n')
+.replace(/,/g,'\\,')
+.replace(/;/g,'\\;');
+}
+
+function createICS(){
+const data=collect();
+const events=[];
+
+categoryNames.forEach(cat=>(data.categories[cat]||[]).forEach(item=>{
+if(item.deadline && item.status!=='Done'){
+const title=item.topic||item.action||`${cat} action`;
+
+events.push({
+date:item.deadline,
+summary:`RADAR: ${title}`,
+description:
+`Category: ${cat}\nOwner: ${item.owner||'Unassigned / shared'}\nAction: ${item.action||'Review agreed next step'}\nStatus: ${item.status||'Open'}`
+});
+}
+}));
+
+if(data.nextDate){
+events.push({
+date:data.nextDate,
+summary:'RADAR check-in: Micheal & Mercedes',
+description:'Next relationship check-in. Review open actions and reconnect.'
+});
+}
+
+if(!events.length){
+message('No dated actions or next check-in found. Add a deadline or next check-in date first.');
+return;
+}
+
+const stamp=new Date().toISOString().replace(/[-:]/g,'').replace(/\.\d{3}/,'');
+
+const lines=[
+'BEGIN:VCALENDAR',
+'VERSION:2.0',
+'PRODID:-//RADAR//Micheal and Mercedes//EN',
+'CALSCALE:GREGORIAN',
+'METHOD:PUBLISH'
+];
+
+events.forEach((e,i)=>{
+const start=e.date.replace(/-/g,'');
+const endDate=new Date(e.date+'T12:00:00');
+endDate.setDate(endDate.getDate()+1);
+
+const end=
+endDate.getFullYear()+
+String(endDate.getMonth()+1).padStart(2,'0')+
+String(endDate.getDate()).padStart(2,'0');
+
+lines.push(
+'BEGIN:VEVENT',
+`UID:radar-${stamp}-${i}@local`,
+`DTSTAMP:${stamp}`,
+`DTSTART;VALUE=DATE:${start}`,
+`DTEND;VALUE=DATE:${end}`,
+`SUMMARY:${icsEscape(e.summary)}`,
+`DESCRIPTION:${icsEscape(e.description)}`,
+'END:VEVENT'
+);
+});
+
+lines.push('END:VCALENDAR');
+
+download(
+lines.join('\r\n')+'\r\n',
+`RADAR-deadlines-${data.checkinDate||'checkin'}.ics`,
+'text/calendar;charset=utf-8'
+);
+
+message(`${events.length} calendar events exported. Import the .ics file into your calendar.`);
+}
+
+buildCategories();
+
+setVal('checkinDate',new Date().toISOString().slice(0,10));
+
+document.getElementById('saveJson').addEventListener('click',saveJson);
+document.getElementById('saveJsonBottom').addEventListener('click',saveJson);
+document.getElementById('makeIcs').addEventListener('click',createICS);
+
+document.getElementById('printPage').addEventListener('click',()=>{
+window.print();
+});
+
+document.getElementById('newCheckin').addEventListener('click',()=>{
+if(!confirm('Start a fresh check-in? Save the current JSON first if you want to keep it.'))return;
+
+loadData({categories:{},closing:{}});
+setVal('checkinDate',new Date().toISOString().slice(0,10));
+setVal('nextDate','');
+setVal('temperature','');
+setVal('purpose','');
+message('Fresh check-in ready.');
+});
+
+document.getElementById('loadJson').addEventListener('change',async e=>{
+const file=e.target.files[0];
+if(!file)return;
+
+try{
+const parsed=JSON.parse(await file.text());
+loadData(parsed);
+}catch(err){
+message('Could not load file: '+err.message);
+}finally{
+e.target.value='';
+}
+});
+</script>
+</body>
+</html>
