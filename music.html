@@ -1,0 +1,744 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Audio Orbit | 3D Music Visualizer</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#050608;color:#eee;font-family:Arial,sans-serif;overflow:hidden}
+button,input{font:inherit}
+button{background:#b89149;color:#080808;border:0;padding:12px 20px;border-radius:6px;font-weight:bold;cursor:pointer}
+button:disabled{opacity:.35;cursor:not-allowed}
+.secondary{background:#24262b;color:#ddd}
+#setup{position:absolute;inset:0;z-index:5;display:grid;place-items:center;background:radial-gradient(circle,#17191e,#050608 70%);overflow:auto}
+.panel{width:min(680px,92vw);padding:30px;background:#111318;border:1px solid #38342a;border-radius:14px}
+h1{font-size:30px;letter-spacing:4px;color:#d7b36d;margin:0 0 8px}
+.sub{color:#92949c;font-size:13px;margin-bottom:28px}
+.section{padding:17px 0;border-bottom:1px solid #292b30}
+.section h3{font-size:13px;letter-spacing:2px;color:#d3ad65}
+.filebox{border:1px dashed #555;padding:16px;border-radius:8px;background:#191b21;margin-top:10px}
+.filebox input{max-width:100%;margin-top:10px;color:#aaa}
+#gallery{display:flex;gap:7px;flex-wrap:wrap;margin-top:12px;max-height:115px;overflow:auto}
+#gallery img{width:55px;height:55px;object-fit:cover;border-radius:4px}
+#count{font-size:12px;color:#aaa;margin-top:8px}
+#launch{width:100%;margin-top:22px}
+#app{position:absolute;inset:0;display:none}
+#stage{position:absolute;inset:0}
+canvas{display:block}
+#top{position:absolute;top:18px;left:22px;right:22px;display:flex;justify-content:space-between;pointer-events:none}
+.brand{color:#d7b36d;letter-spacing:3px;font-size:13px}
+#track{font-size:12px;color:#aaa;text-align:right;max-width:60%;overflow:hidden}
+#meters{position:absolute;bottom:100px;left:15px;right:15px;display:flex;gap:9px;justify-content:center;pointer-events:none}
+.meter{width:75px;text-align:center}
+.meter label{font-size:9px;color:#999;letter-spacing:1px}
+.trackbar{height:4px;background:#282a30;margin-top:7px;border-radius:4px;overflow:hidden}
+.fill{height:100%;width:0;background:#d7b36d;transition:width .08s}
+#controls{position:absolute;bottom:15px;left:50%;transform:translateX(-50%);width:min(650px,94vw);padding:13px;background:#111318eF;border:1px solid #35363a;border-radius:10px}
+#buttons{display:flex;align-items:center;justify-content:center;gap:12px}
+#buttons button{padding:10px 17px}
+#progress{width:100%;margin:12px 0;accent-color:#d7b36d}
+#time{display:flex;justify-content:space-between;font-size:10px;color:#999}
+#volume{width:75px;accent-color:#d7b36d}
+#settings{position:absolute;top:55px;right:20px;color:#999;font-size:10px;text-align:right;pointer-events:none}
+#settings span{color:#d7b36d}
+@media(max-width:500px){
+.panel{padding:20px}
+h1{font-size:23px}
+.meter{width:48px}
+#meters{gap:5px}
+#controls{bottom:8px}
+#buttons{gap:5px}
+#buttons button{padding:9px 11px}
+}
+</style>
+</head>
+<body>
+
+<div id="setup">
+<div class="panel">
+<h1>AUDIO ORBIT</h1>
+<div class="sub">THREE-DIMENSIONAL AUDIO REACTIVE ENVIRONMENT</div>
+
+<div class="section">
+<h3>01 / SELECT AUDIO</h3>
+<div class="filebox">
+<label>Select a song from your device</label><br>
+<input id="songFile" type="file" accept="audio/*">
+<div id="songName" style="font-size:12px;color:#aaa;margin-top:8px">No song selected</div>
+</div>
+</div>
+
+<div class="section">
+<h3>02 / SELECT IMAGE GALLERY</h3>
+<div class="filebox">
+<label>Select the folder containing your images</label><br>
+<input id="imageFolder" type="file" accept="image/*" webkitdirectory multiple>
+<div id="count">No gallery selected</div>
+<div id="gallery"></div>
+</div>
+</div>
+
+<button id="launch" disabled>INITIALIZE VISUALIZER</button>
+<div style="font-size:10px;color:#777;text-align:center;margin-top:12px">
+Both selections are required before playback.
+</div>
+</div>
+</div>
+
+<div id="app">
+<div id="stage"></div>
+<div id="top">
+<div class="brand">AUDIO ORBIT / W1</div>
+<div id="track">NO TRACK</div>
+</div>
+<div id="settings">
+SUB BASS / BASS / MID / HIGH / TREBLE<br>
+TRAIL MEMORY: <span>10 SECONDS</span><br>
+IMAGE INSTANCES: <span id="instanceCount">0</span>
+</div>
+<div id="meters">
+<div class="meter"><label>SUB BASS</label><div class="trackbar"><div class="fill" id="m0"></div></div></div>
+<div class="meter"><label>BASS</label><div class="trackbar"><div class="fill" id="m1"></div></div></div>
+<div class="meter"><label>LOW MID</label><div class="trackbar"><div class="fill" id="m2"></div></div></div>
+<div class="meter"><label>MID</label><div class="trackbar"><div class="fill" id="m3"></div></div></div>
+<div class="meter"><label>HIGH MID</label><div class="trackbar"><div class="fill" id="m4"></div></div></div>
+<div class="meter"><label>TREBLE</label><div class="trackbar"><div class="fill" id="m5"></div></div></div>
+</div>
+<div id="controls">
+<div id="time"><span id="current">0:00</span><span id="duration">0:00</span></div>
+<input id="progress" type="range" min="0" max="1000" value="0">
+<div id="buttons">
+<button id="play">PLAY</button>
+<button class="secondary" id="restart">RESTART</button>
+<input id="volume" type="range" min="0" max="1" step=".01" value=".8">
+<button class="secondary" id="full">FULLSCREEN</button>
+</div>
+</div>
+</div>
+
+<audio id="audio" crossorigin="anonymous"></audio>
+
+<script type="module">
+import * as THREE from
+'https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js';
+
+/* --------------------------------
+   ASSET SELECTION
+-------------------------------- */
+
+const songInput=document.getElementById('songFile');
+const folderInput=document.getElementById('imageFolder');
+const launch=document.getElementById('launch');
+const audio=document.getElementById('audio');
+
+let songURL=null;
+let images=[];
+let textures=[];
+let scene,camera,renderer,analyser,frequencyData;
+let audioContext,source;
+let bars=[];
+let objects=[];
+let trails=[];
+let clock=new THREE.Clock();
+let lastSpawn=0;
+let imageIndex=0;
+let lastTrail=0;
+let bands=[0,0,0,0,0,0];
+let started=false;
+
+songInput.addEventListener('change',()=>{
+ const file=songInput.files[0];
+ if(!file)return;
+ if(songURL)URL.revokeObjectURL(songURL);
+ songURL=URL.createObjectURL(file);
+ document.getElementById('songName').textContent=file.name;
+ checkReady();
+});
+
+folderInput.addEventListener('change',()=>{
+ images=Array.from(folderInput.files)
+ .filter(f=>f.type.startsWith('image/'))
+ .sort((a,b)=>a.name.localeCompare(b.name));
+
+ const gallery=document.getElementById('gallery');
+ gallery.innerHTML='';
+ images.slice(0,80).forEach(file=>{
+  const img=document.createElement('img');
+  img.src=URL.createObjectURL(file);
+  gallery.appendChild(img);
+ });
+ document.getElementById('count').textContent=
+ images.length+' images discovered';
+ checkReady();
+});
+
+function checkReady(){
+ launch.disabled=!(songURL&&images.length);
+}
+
+/* --------------------------------
+   INITIALIZATION
+-------------------------------- */
+
+launch.addEventListener('click',async()=>{
+ if(started)return;
+ started=true;
+ launch.textContent='INITIALIZING...';
+
+ try{
+  audio.src=songURL;
+  audio.load();
+
+  await initializeScene();
+  await loadTextures();
+  initializeAudio();
+
+  document.getElementById('setup').style.display='none';
+  document.getElementById('app').style.display='block';
+  document.getElementById('track').textContent=songInput.files[0].name;
+
+  await audioContext.resume();
+  await audio.play();
+
+  document.getElementById('play').textContent='PAUSE';
+  animate();
+
+ }catch(error){
+  console.error(error);
+  alert('Initialization failed: '+error.message);
+  started=false;
+  launch.disabled=false;
+  launch.textContent='INITIALIZE VISUALIZER';
+ }
+});
+
+/* --------------------------------
+   THREE.JS SCENE
+-------------------------------- */
+
+async function initializeScene(){
+
+ const stage=document.getElementById('stage');
+
+ scene=new THREE.Scene();
+ scene.background=new THREE.Color(0x050608);
+ scene.fog=new THREE.FogExp2(0x050608,.018);
+
+ camera=new THREE.PerspectiveCamera(
+  55,innerWidth/innerHeight,.1,1500
+ );
+ camera.position.set(0,0,24);
+
+ renderer=new THREE.WebGLRenderer({
+  antialias:true,alpha:false
+ });
+ renderer.setPixelRatio(Math.min(devicePixelRatio,2));
+ renderer.setSize(innerWidth,innerHeight);
+ renderer.outputColorSpace=THREE.SRGBColorSpace;
+ stage.appendChild(renderer.domElement);
+
+ const ambient=new THREE.AmbientLight(0xffffff,1.2);
+ scene.add(ambient);
+
+ const point=new THREE.PointLight(0xd6ad60,35,45);
+ point.position.set(0,0,5);
+ scene.add(point);
+
+ // Central frequency equalizer
+
+ const count=96;
+ const radius=3.4;
+
+ for(let i=0;i<count;i++){
+  const angle=i/count*Math.PI*2;
+  const geometry=new THREE.BoxGeometry(.09,.45,.07);
+  const material=new THREE.MeshBasicMaterial({
+   color:0xd4ad61
+  });
+  const bar=new THREE.Mesh(geometry,material);
+
+  bar.position.set(
+   Math.cos(angle)*radius,
+   Math.sin(angle)*radius,
+   0
+  );
+
+  bar.rotation.z=angle-Math.PI/2;
+  scene.add(bar);
+  bars.push({mesh:bar,angle});
+ }
+
+ // Inner circular rings
+
+ [2.9,3.1,3.7,3.9].forEach((r,i)=>{
+  const ring=new THREE.Mesh(
+   new THREE.TorusGeometry(r,.012,4,160),
+   new THREE.MeshBasicMaterial({
+    color:i%2?0x6d572e:0xb68c4c,
+    transparent:true,
+    opacity:.55
+   })
+  );
+  scene.add(ring);
+ });
+
+ // Background particles
+
+ const particleCount=1300;
+ const positions=new Float32Array(particleCount*3);
+
+ for(let i=0;i<particleCount;i++){
+  positions[i*3]=(Math.random()-.5)*65;
+  positions[i*3+1]=(Math.random()-.5)*45;
+  positions[i*3+2]=(Math.random()-.5)*40;
+ }
+
+ const particleGeometry=new THREE.BufferGeometry();
+ particleGeometry.setAttribute(
+  'position',new THREE.BufferAttribute(positions,3)
+ );
+
+ const particleMaterial=new THREE.PointsMaterial({
+  color:0xb99a62,size:.035,transparent:true,opacity:.65
+ });
+
+ scene.add(new THREE.Points(particleGeometry,particleMaterial));
+
+}
+
+/* --------------------------------
+   IMAGE TEXTURE LIBRARY
+-------------------------------- */
+
+async function loadTextures(){
+
+ const loader=new THREE.TextureLoader();
+
+ for(const file of images){
+  const url=URL.createObjectURL(file);
+
+  const texture=await new Promise((resolve,reject)=>{
+   loader.load(url,resolve,undefined,reject);
+  });
+
+  texture.colorSpace=THREE.SRGBColorSpace;
+  texture.minFilter=THREE.LinearMipmapLinearFilter;
+  texture.magFilter=THREE.LinearFilter;
+
+  textures.push({
+   texture,
+   url,
+   name:file.name
+  });
+ }
+}
+
+/* --------------------------------
+   AUDIO ANALYSIS
+-------------------------------- */
+
+function initializeAudio(){
+
+ audioContext=new AudioContext();
+ analyser=audioContext.createAnalyser();
+ analyser.fftSize=8192;
+ analyser.smoothingTimeConstant=.78;
+
+ source=audioContext.createMediaElementSource(audio);
+ source.connect(analyser);
+ analyser.connect(audioContext.destination);
+
+ frequencyData=new Uint8Array(analyser.frequencyBinCount);
+}
+
+function analyzeAudio(){
+
+ analyser.getByteFrequencyData(frequencyData);
+
+ const sampleRate=audioContext.sampleRate;
+ const ranges=[
+  [20,60],
+  [60,250],
+  [250,500],
+  [500,2000],
+  [2000,6000],
+  [6000,16000]
+ ];
+
+ bands=ranges.map(([low,high])=>{
+  const start=Math.floor(low*analyser.fftSize/sampleRate);
+  const end=Math.min(
+   frequencyData.length-1,
+   Math.floor(high*analyser.fftSize/sampleRate)
+  );
+
+  let total=0;
+  for(let i=start;i<=end;i++)total+=frequencyData[i];
+
+  const average=total/Math.max(1,end-start+1);
+  return average/255;
+ });
+
+ bands.forEach((value,i)=>{
+  document.getElementById('m'+i).style.width=
+   Math.round(value*100)+'%';
+ });
+
+ return bands;
+}
+
+/* --------------------------------
+   IMAGE OBJECT GENERATION
+-------------------------------- */
+
+function spawnImage(){
+
+ if(!textures.length)return;
+
+ const asset=textures[imageIndex%textures.length];
+ imageIndex++;
+
+ const aspect=asset.texture.image.width/
+ Math.max(1,asset.texture.image.height);
+
+ const width=Math.min(2.2,1.5*aspect);
+ const height=width/aspect;
+
+ const geometry=new THREE.PlaneGeometry(width,height,8,8);
+
+ const material=new THREE.MeshBasicMaterial({
+  map:asset.texture,
+  transparent:true,
+  side:THREE.DoubleSide,
+  opacity:.95,
+  depthWrite:false
+ });
+
+ const mesh=new THREE.Mesh(geometry,material);
+
+ const angle=Math.random()*Math.PI*2;
+ const radius=7+Math.random()*5;
+
+ const item={
+  mesh,
+  angle,
+  radius,
+  orbitSpeed:(Math.random()*.25+.08)*
+   (Math.random()>.5?1:-1),
+  vertical:Math.random()*7-3.5,
+  depth:Math.random()*8-4,
+  rotation:Math.random()*.8,
+  age:0,
+  life:35+Math.random()*15,
+  lastPosition:null,
+  name:asset.name
+ };
+
+ mesh.position.set(
+  Math.cos(angle)*radius,
+  item.vertical,
+  item.depth
+ );
+
+ scene.add(mesh);
+ objects.push(item);
+
+ // Keep a controlled number of image objects
+
+ if(objects.length>28){
+  const old=objects.shift();
+  scene.remove(old.mesh);
+  old.mesh.geometry.dispose();
+  old.mesh.material.dispose();
+ }
+
+ document.getElementById('instanceCount').textContent=
+ objects.length;
+}
+
+/* --------------------------------
+   TEN SECOND LIGHT TRAILS
+-------------------------------- */
+
+function createTrail(item){
+
+ const current=item.mesh.position.clone();
+
+ if(!item.lastPosition){
+  item.lastPosition=current;
+  return;
+ }
+
+ const geometry=new THREE.BufferGeometry().setFromPoints([
+  item.lastPosition,current
+ ]);
+
+ const material=new THREE.LineBasicMaterial({
+  color:0xd7b46e,
+  transparent:true,
+  opacity:.7,
+  blending:THREE.AdditiveBlending,
+  depthWrite:false
+ });
+
+ const line=new THREE.Line(geometry,material);
+ scene.add(line);
+
+ trails.push({
+  line,
+  material,
+  geometry,
+  age:0,
+  duration:10
+ });
+
+ item.lastPosition=current;
+}
+
+function updateTrails(delta){
+
+ for(let i=trails.length-1;i>=0;i--){
+  const t=trails[i];
+  t.age+=delta;
+
+  const remaining=1-t.age/t.duration;
+  t.material.opacity=.7*Math.max(0,remaining)*Math.max(0,remaining);
+
+  if(t.age>=t.duration){
+   scene.remove(t.line);
+   t.geometry.dispose();
+   t.material.dispose();
+   trails.splice(i,1);
+  }
+ }
+}
+
+/* --------------------------------
+   IMAGE MOTION
+-------------------------------- */
+
+function updateImages(delta){
+
+ const bass=bands[0]*.65+bands[1]*.35;
+ const mids=(bands[2]+bands[3])/2;
+ const highs=(bands[4]+bands[5])/2;
+
+ for(let i=objects.length-1;i>=0;i--){
+
+  const item=objects[i];
+  item.age+=delta;
+
+  item.angle+=delta*(item.orbitSpeed+bass*.8);
+
+  const wobble=Math.sin(item.age*1.5+item.vertical);
+
+  const radius=item.radius+bass*1.3+
+  Math.sin(item.age*1.2)*.35;
+
+  item.mesh.position.set(
+   Math.cos(item.angle)*radius,
+   item.vertical+wobble*mids*1.4,
+   item.depth+Math.sin(item.angle*2)*1.5
+  );
+
+  item.mesh.rotation.z+=delta*(.12+highs*.9);
+  item.mesh.rotation.y=Math.sin(item.angle)*.35;
+
+  const pulse=1+bass*.24;
+  const shimmer=1+highs*.1;
+
+  item.mesh.scale.set(
+   pulse*shimmer,
+   pulse,
+   1
+  );
+
+  item.mesh.material.opacity=.65+
+  Math.sin(item.age*2)*.12+highs*.2;
+
+  if(item.age<item.life){
+   if(performance.now()-lastTrail>90){
+    createTrail(item);
+   }
+  }
+
+  if(item.age>item.life){
+   scene.remove(item.mesh);
+   item.mesh.geometry.dispose();
+   item.mesh.material.dispose();
+   objects.splice(i,1);
+  }
+ }
+}
+
+/* --------------------------------
+   CENTRAL EQUALIZER
+-------------------------------- */
+
+function updateEqualizer(time){
+
+ const bass=bands[0];
+ const mid=bands[3];
+ const treble=bands[5];
+
+ bars.forEach((bar,i)=>{
+
+  const index=Math.floor(i/bars.length*6);
+  const value=bands[index]||0;
+
+  const pulse=1+value*8+
+  Math.sin(time*2+bar.angle*4)*.08;
+
+  bar.mesh.scale.y=pulse;
+
+  const hue=.10+index*.025;
+  bar.mesh.material.color.setHSL(
+   hue,.48,.38+value*.35
+  );
+ });
+}
+
+/* --------------------------------
+   SEQUENTIAL IMAGE QUEUE
+-------------------------------- */
+
+function updateImageQueue(delta){
+
+ lastSpawn+=delta;
+
+ const intensity=bands.reduce((a,b)=>a+b,0)/6;
+
+ // Higher musical activity introduces images faster
+
+ const interval=2.8-intensity*1.8;
+
+ if(lastSpawn>Math.max(.65,interval)){
+  spawnImage();
+  lastSpawn=0;
+ }
+}
+
+/* --------------------------------
+   MAIN RENDER LOOP
+-------------------------------- */
+
+function animate(){
+
+ requestAnimationFrame(animate);
+
+ if(!started)return;
+
+ const delta=Math.min(clock.getDelta(),.05);
+ const time=clock.elapsedTime;
+
+ analyzeAudio();
+
+ updateEqualizer(time);
+ updateImageQueue(delta);
+ updateImages(delta);
+ updateTrails(delta);
+
+ // Subtle audio-reactive camera movement
+
+ const bass=bands[0];
+ const mid=bands[3];
+
+ camera.position.x=Math.sin(time*.12)*.5;
+ camera.position.y=Math.cos(time*.15)*.35;
+ camera.position.z=24-bass*.9;
+
+ camera.lookAt(0,0,0);
+
+ renderer.render(scene,camera);
+
+}
+
+/* --------------------------------
+   PLAYER CONTROLS
+-------------------------------- */
+
+const playButton=document.getElementById('play');
+
+playButton.addEventListener('click',async()=>{
+
+ await audioContext.resume();
+
+ if(audio.paused){
+  await audio.play();
+  playButton.textContent='PAUSE';
+ }else{
+  audio.pause();
+  playButton.textContent='PLAY';
+ }
+});
+
+document.getElementById('restart').onclick=()=>{
+ audio.currentTime=0;
+ audio.play();
+ playButton.textContent='PAUSE';
+};
+
+document.getElementById('volume').oninput=e=>{
+ audio.volume=Number(e.target.value);
+};
+
+document.getElementById('full').onclick=()=>{
+ if(!document.fullscreenElement){
+  document.documentElement.requestFullscreen?.();
+ }else{
+  document.exitFullscreen?.();
+ };
+
+};
+
+const progress=document.getElementById('progress');
+
+audio.addEventListener('loadedmetadata',()=>{
+ document.getElementById('duration').textContent=
+ formatTime(audio.duration);
+});
+
+audio.addEventListener('timeupdate',()=>{
+ if(!audio.duration)return;
+
+ progress.value=audio.currentTime/audio.duration*1000;
+
+ document.getElementById('current').textContent=
+ formatTime(audio.currentTime);
+});
+
+progress.oninput=()=>{
+ if(audio.duration){
+  audio.currentTime=progress.value/1000*audio.duration;
+ }
+};
+
+audio.addEventListener('ended',()=>{
+ playButton.textContent='REPLAY';
+});
+
+function formatTime(seconds){
+ if(!Number.isFinite(seconds))return '0:00';
+ const m=Math.floor(seconds/60);
+ const s=Math.floor(seconds%60);
+ return m+':'+String(s).padStart(2,'0');
+}
+
+/* --------------------------------
+   RESPONSIVE RENDERING
+-------------------------------- */
+
+window.addEventListener('resize',()=>{
+ if(!renderer)return;
+
+ camera.aspect=innerWidth/innerHeight;
+ camera.updateProjectionMatrix();
+ renderer.setSize(innerWidth,innerHeight);
+ renderer.setPixelRatio(Math.min(devicePixelRatio,2));
+});
+
+</script>
+</body>
+</html>
