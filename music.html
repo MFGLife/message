@@ -28,7 +28,7 @@
 (() => {
 'use strict';
 
-/* Original asset-selection contract retained. */
+/* Asset selection contract retained. */
 const audioInput=document.getElementById('audioFile');
 const folderInput=document.getElementById('imageFolder');
 const launchButton=document.getElementById('launch');
@@ -184,18 +184,30 @@ async function prepareSilhouettes(){
   }
 }
 
-/* Persistent particle simulation with per-bird EQ band grouping & color shifting. */
+/* -----------------------------------------------------------------------
+   High-Aesthetic Murmuration Renderer:
+   - 3D Instanced Winged Starling Darts (velocity-oriented & banked)
+   - Continuous Velocity-Aligned Motion Ribbons (LineSegments, no beading)
+   - ACES Filmic Tone Mapping + Depth Atmospheric Falloff
+----------------------------------------------------------------------- */
 const MOBILE=Math.min(innerWidth,innerHeight)<700 || /Android|iPhone|iPad|iPod/i.test(navigator.userAgent);
-const COUNT=MOBILE?4200:9000;
-const TRAIL=3;
+const COUNT=MOBILE?3000:5500;
 const PHASE={FREE:0,GATHER:1,HOLD:2,RELEASE:3};
 const DURATIONS=[5.0,2.2,4.2,2.0];
 let phase=PHASE.FREE,phaseTime=0,flockTime=0,simulationStarted=false;
-let renderer,scene,camera,clock,points,geometry,material;
-let pos,vel,previous,targets,targetIndex,particleHue,locked,particleBand;
-let positions,colors,alphas,pointSizes;
+let renderer,scene,camera,clock;
+let dartMesh,ribbonMesh,ribbonGeo,ribbonPos,ribbonCol,ribbonAlpha;
+let pos,vel,targets,targetIndex,particleHue,locked,particleBand;
 let hueNow=.1,hueGoal=.1,beatEnergy=0,lastKick=0;
 const look=new THREE.Vector3(),lookSmooth=new THREE.Vector3();
+
+// Reusable math objects for zero-GC mobile updates
+const dummy=new THREE.Object3D();
+const tmpVel=new THREE.Vector3();
+const tmpPos=new THREE.Vector3();
+const tmpTarget=new THREE.Vector3();
+const tmpColor=new THREE.Color();
+const upVec=new THREE.Vector3(0,1,0);
 
 function makeTargets(shape){
   const src=shape.points,n=src.length/3,out=new Float32Array(COUNT*3);
@@ -208,20 +220,45 @@ function makeTargets(shape){
   return out;
 }
 
+/* Custom low-poly swept-wing dart geometry (nose points along +Z) */
+function createStarlingGeometry(){
+  const g=new THREE.BufferGeometry();
+  const vertices=new Float32Array([
+    // Left wing
+     0.0,  0.0,  0.22,
+    -0.22, 0.02,-0.14,
+     0.0,  0.0, -0.06,
+    // Right wing
+     0.0,  0.0,  0.22,
+     0.0,  0.0, -0.06,
+     0.22, 0.02,-0.14
+  ]);
+  g.setAttribute('position',new THREE.BufferAttribute(vertices,3));
+  g.computeVertexNormals();
+  return g;
+}
+
 function initScene(){
   scene=new THREE.Scene();
   scene.background=new THREE.Color(0x000000);
   camera=new THREE.PerspectiveCamera(48,innerWidth/innerHeight,.1,300);
-  renderer=new THREE.WebGLRenderer({antialias:false,alpha:false,powerPreference:'high-performance'});
-  renderer.setPixelRatio(Math.min(devicePixelRatio,MOBILE?1.35:1.65));
+
+  renderer=new THREE.WebGLRenderer({
+    antialias:!MOBILE,
+    alpha:false,
+    powerPreference:'high-performance'
+  });
+  renderer.setPixelRatio(Math.min(devicePixelRatio,MOBILE?1.5:1.75));
   renderer.setSize(innerWidth,innerHeight);
   renderer.outputColorSpace=THREE.SRGBColorSpace;
+  // ACES Filmic tone mapping prevents additive overlap from clipping to flat white
+  renderer.toneMapping=THREE.ACESFilmicToneMapping;
+  renderer.toneMappingExposure=1.18;
   sceneHolder.appendChild(renderer.domElement);
   clock=new THREE.Clock();
 
   pos=new Float32Array(COUNT*3);
   vel=new Float32Array(COUNT*3);
-  previous=new Float32Array(COUNT*3);
   particleHue=new Float32Array(COUNT);
   locked=new Uint8Array(COUNT);
   particleBand=new Uint8Array(COUNT);
@@ -231,10 +268,9 @@ function initScene(){
     pos[i*3]=Math.cos(a)*s*r;
     pos[i*3+1]=z*r*.7;
     pos[i*3+2]=Math.sin(a)*s*r;
-    previous.set(pos.subarray(i*3,i*3+3),i*3);
-    vel[i*3]=(Math.random()-.5)*.5;
-    vel[i*3+1]=(Math.random()-.5)*.5;
-    vel[i*3+2]=(Math.random()-.5)*.5;
+    vel[i*3]=(Math.random()-.5)*.8;
+    vel[i*3+1]=(Math.random()-.5)*.6;
+    vel[i*3+2]=(Math.random()-.5)*.8;
     particleHue[i]=Math.random();
     locked[i]=Math.random()<.75?1:0;
     particleBand[i]=i%BAND_COUNT;
@@ -242,55 +278,84 @@ function initScene(){
 
   targets=makeTargets(shapes[0]);
   targetIndex=0;
-  positions=new Float32Array(COUNT*TRAIL*3);
-  colors=new Float32Array(COUNT*TRAIL*3);
-  alphas=new Float32Array(COUNT*TRAIL);
-  pointSizes=new Float32Array(COUNT*TRAIL);
 
-  geometry=new THREE.BufferGeometry();
-  geometry.setAttribute('position',new THREE.BufferAttribute(positions,3).setUsage(THREE.DynamicDrawUsage));
-  geometry.setAttribute('color',new THREE.BufferAttribute(colors,3));
-  geometry.setAttribute('aAlpha',new THREE.BufferAttribute(alphas,1));
-  geometry.setAttribute('aSize',new THREE.BufferAttribute(pointSizes,1));
+  // 1. Oriented 3D winged darts with depth atmospheric falloff
+  const dartGeo=createStarlingGeometry();
+  const dartMat=new THREE.MeshBasicMaterial({
+    color:0xffffff,
+    side:THREE.DoubleSide,
+    transparent:true,
+    opacity:0.92,
+    depthWrite:false,
+    blending:THREE.AdditiveBlending
+  });
+  dartMat.onBeforeCompile=(shader)=>{
+    shader.vertexShader=shader.vertexShader.replace(
+      '#include <common>',
+      '#include <common>\nvarying float vDepthFade;'
+    ).replace(
+      '#include <project_vertex>',
+      `#include <project_vertex>
+       float camDist = -mvPosition.z;
+       vDepthFade = smoothstep(55.0, 12.0, camDist);`
+    );
+    shader.fragmentShader=shader.fragmentShader.replace(
+      '#include <common>',
+      '#include <common>\nvarying float vDepthFade;'
+    ).replace(
+      '#include <dithering_fragment>',
+      `#include <dithering_fragment>
+       gl_FragColor.rgb *= mix(0.28, 1.35, vDepthFade);
+       gl_FragColor.a *= mix(0.35, 1.0, vDepthFade);`
+    );
+  };
+  dartMesh=new THREE.InstancedMesh(dartGeo,dartMat,COUNT);
+  dartMesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+  dartMesh.frustumCulled=false;
+  scene.add(dartMesh);
 
-  material=new THREE.ShaderMaterial({
+  // 2. Continuous velocity-aligned motion ribbons (head-to-tail line segments)
+  ribbonPos=new Float32Array(COUNT*2*3);
+  ribbonCol=new Float32Array(COUNT*2*3);
+  ribbonAlpha=new Float32Array(COUNT*2);
+  ribbonGeo=new THREE.BufferGeometry();
+  ribbonGeo.setAttribute('position',new THREE.BufferAttribute(ribbonPos,3).setUsage(THREE.DynamicDrawUsage));
+  ribbonGeo.setAttribute('color',new THREE.BufferAttribute(ribbonCol,3).setUsage(THREE.DynamicDrawUsage));
+  ribbonGeo.setAttribute('aAlpha',new THREE.BufferAttribute(ribbonAlpha,1).setUsage(THREE.DynamicDrawUsage));
+
+  const ribbonMat=new THREE.ShaderMaterial({
     transparent:true,
     depthWrite:false,
     blending:THREE.AdditiveBlending,
     vertexColors:true,
     vertexShader:`
       attribute float aAlpha;
-      attribute float aSize;
       varying float vAlpha;
       varying vec3 vColor;
+      varying float vDepth;
       void main(){
         vAlpha=aAlpha;
         vColor=color;
         vec4 mv=modelViewMatrix*vec4(position,1.0);
-        gl_PointSize=clamp(aSize*(300.0/max(1.0,-mv.z)),1.0,22.0);
+        vDepth=smoothstep(58.0, 12.0, -mv.z);
         gl_Position=projectionMatrix*mv;
       }
     `,
     fragmentShader:`
       varying float vAlpha;
       varying vec3 vColor;
+      varying float vDepth;
       void main(){
-        vec2 p=gl_PointCoord-.5;
-        p.x*=.62;
-        p.y*=1.55;
-        float d=length(p);
-        float g=1.0-smoothstep(.025,.48,d);
-        float c=1.0-smoothstep(.0,.13,d);
-        float a=(g*.28+c*.66)*vAlpha;
-        if(a<.008)discard;
-        gl_FragColor=vec4(vColor*(1.0+g*.52),a);
+        float a=vAlpha * mix(0.25, 0.92, vDepth);
+        if(a<.01)discard;
+        gl_FragColor=vec4(vColor * mix(0.45, 1.25, vDepth), a);
       }
     `
   });
+  ribbonMesh=new THREE.LineSegments(ribbonGeo,ribbonMat);
+  ribbonMesh.frustumCulled=false;
+  scene.add(ribbonMesh);
 
-  points=new THREE.Points(geometry,material);
-  points.frustumCulled=false;
-  scene.add(points);
   resize();
   window.addEventListener('resize',resize);
   document.addEventListener('fullscreenchange',resize);
@@ -426,34 +491,62 @@ function updateSimulation(dt,energy){
 }
 
 function updateGeometry(){
-  const cc=new THREE.Color();
   for(let i=0;i<COUNT;i++){
-    const k=i*3,speed=Math.sqrt(vel[k]*vel[k]+vel[k+1]*vel[k+1]+vel[k+2]*vel[k+2]);
+    const k=i*3;
+    const px=pos[k],py=pos[k+1],pz=pos[k+2];
+    const vx=vel[k],vy=vel[k+1],vz=vel[k+2];
+    const speed=Math.sqrt(vx*vx+vy*vy+vz*vz)+.0001;
     const bIdx=particleBand[i];
     const eqLvl=bands[bIdx];
     const eqSpike=bandSpike[bIdx];
 
+    // Bioluminescent palette driven by silhouette hue + active EQ band offset
     const hue=(hueNow + bandHueOffsets[bIdx]*(0.35 + eqLvl*0.65) + eqSpike*0.18 + particleHue[i]*0.06 + 10) % 1;
     const sat=Math.min(1, 0.72 + eqLvl*0.24 + eqSpike*0.12);
-    const light=Math.min(0.88, 0.52 + eqLvl*0.22 + eqSpike*0.24);
-    cc.setHSL(hue, sat, light);
+    const light=Math.min(0.84, 0.48 + eqLvl*0.22 + eqSpike*0.26);
+    tmpColor.setHSL(hue, sat, light);
 
-    for(let t=0;t<TRAIL;t++){
-      const j=i*TRAIL+t,q=j*3,lag=t/(TRAIL-1);
-      const trailDistance=lag*(.22+speed*.095);
-      positions[q]=pos[k]-vel[k]*trailDistance/Math.max(speed,.001);
-      positions[q+1]=pos[k+1]-vel[k+1]*trailDistance/Math.max(speed,.001);
-      positions[q+2]=pos[k+2]-vel[k+2]*trailDistance/Math.max(speed,.001);
-      colors[q]=cc.r;colors[q+1]=cc.g;colors[q+2]=cc.b;
-      const holdBoost=phase===PHASE.HOLD&&locked[i]?1.1:.88;
-      alphas[j]=(1-lag*.76)*holdBoost*(.62+eqLvl*.28+eqSpike*.30+Math.min(.2,speed*.02));
-      pointSizes[j]=(t===0?2.55:1.9)*(1+eqLvl*.38+eqSpike*.55+Math.min(.3,speed*.03));
-    }
+    // 1. Update 3D oriented starling dart instance
+    tmpPos.set(px,py,pz);
+    tmpVel.set(vx,vy,vz);
+    tmpTarget.copy(tmpPos).add(tmpVel);
+    dummy.position.copy(tmpPos);
+    dummy.up.copy(upVec);
+    dummy.lookAt(tmpTarget);
+    // Subtle wing scale pulse with speed & EQ spike
+    const sc=0.85 + eqLvl*0.38 + eqSpike*0.55 + Math.min(0.45, speed*0.045);
+    dummy.scale.set(sc, sc, sc * (1.0 + Math.min(0.6, speed*0.08)));
+    dummy.updateMatrix();
+    dartMesh.setMatrixAt(i, dummy.matrix);
+    dartMesh.setColorAt(i, tmpColor);
+
+    // 2. Update continuous tapered velocity ribbon (head -> tail)
+    const rBase=i*6;
+    const trailLen=0.22 + speed*0.14 + eqSpike*0.32;
+    const invS=trailLen/speed;
+    // Head vertex
+    ribbonPos[rBase]=px;
+    ribbonPos[rBase+1]=py;
+    ribbonPos[rBase+2]=pz;
+    ribbonCol[rBase]=tmpColor.r;
+    ribbonCol[rBase+1]=tmpColor.g;
+    ribbonCol[rBase+2]=tmpColor.b;
+    ribbonAlpha[i*2]=0.65 + eqLvl*0.25 + eqSpike*0.3;
+    // Tail vertex (fades completely to 0)
+    ribbonPos[rBase+3]=px - vx*invS;
+    ribbonPos[rBase+4]=py - vy*invS;
+    ribbonPos[rBase+5]=pz - vz*invS;
+    ribbonCol[rBase+3]=tmpColor.r * 0.4;
+    ribbonCol[rBase+4]=tmpColor.g * 0.4;
+    ribbonCol[rBase+5]=tmpColor.b * 0.4;
+    ribbonAlpha[i*2+1]=0.0;
   }
-  geometry.attributes.position.needsUpdate=true;
-  geometry.attributes.color.needsUpdate=true;
-  geometry.attributes.aAlpha.needsUpdate=true;
-  geometry.attributes.aSize.needsUpdate=true;
+
+  dartMesh.instanceMatrix.needsUpdate=true;
+  if(dartMesh.instanceColor)dartMesh.instanceColor.needsUpdate=true;
+  ribbonGeo.attributes.position.needsUpdate=true;
+  ribbonGeo.attributes.color.needsUpdate=true;
+  ribbonGeo.attributes.aAlpha.needsUpdate=true;
 }
 
 function enterPhase(next){
