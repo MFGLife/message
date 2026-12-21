@@ -1,149 +1,129 @@
+
 <!DOCTYPE html>
 <html lang="en">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover, user-scalable=no">
-<meta name="apple-mobile-web-app-capable" content="yes">
-<meta name="mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover, user-scalable=no">
 <meta name="theme-color" content="#000000">
-<title>Audio Orbit | Murmuration</title>
+<title>W1 | Audio Orbit — Murmuration</title>
 
 <style>
 :root {
-  --gold: #d5b46b;
-  --gold-light: #f4d99a;
+  --gold:#d5b46b;
+  --light:#f4d99a;
 }
-* { box-sizing: border-box; }
-html, body {
-  margin: 0;
-  height: 100%;
-  background: #000;
-  color: #eee;
-  font-family: Arial, sans-serif;
-  overflow: hidden;
-  overscroll-behavior: none;
-  -webkit-user-select: none;
-  user-select: none;
-  -webkit-touch-callout: none;
-  -webkit-tap-highlight-color: transparent;
+* { box-sizing:border-box; }
+html,body {
+  margin:0;
+  width:100%;
+  height:100%;
+  overflow:hidden;
+  background:#000;
+  color:#eee;
+  font-family:Arial,sans-serif;
+  overscroll-behavior:none;
+  user-select:none;
+  -webkit-tap-highlight-color:transparent;
 }
-button, input { font: inherit; }
-button {
-  background: #171717;
-  color: var(--gold-light);
-  border: 1px solid #66532d;
-  padding: 11px 17px;
-  cursor: pointer;
-  letter-spacing: .06em;
-}
-button:hover { background: #292219; }
-button:disabled { opacity: .35; cursor: not-allowed; }
-
-/* ---------- Setup (only shown before recording) ---------- */
+button,input { font:inherit; }
 #setup {
-  position: fixed;
-  inset: 0;
-  z-index: 10;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  padding: 20px;
-  background: #000;
+  position:fixed;
+  inset:0;
+  z-index:10;
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  padding:20px;
+  background:#000;
+  overflow:auto;
 }
-.setup-card {
-  width: min(540px, 100%);
-  border: 1px solid #5c4927;
-  background: rgba(10,10,10,.96);
-  padding: 30px;
-  box-shadow: 0 0 60px #000;
+.panel {
+  width:min(520px,100%);
+  padding:26px;
+  border:1px solid #5c4927;
+  background:#0a0a0a;
 }
 .brand {
-  color: var(--gold-light);
-  font-size: 13px;
-  letter-spacing: .35em;
-  text-align: center;
+  text-align:center;
+  color:var(--light);
+  letter-spacing:.3em;
+  font-size:12px;
 }
 h1 {
-  color: var(--gold-light);
-  text-align: center;
-  font-weight: 300;
-  letter-spacing: .16em;
-  font-size: 27px;
-  margin: 15px 0 8px;
+  text-align:center;
+  color:var(--light);
+  letter-spacing:.15em;
+  font-weight:300;
 }
 .intro {
-  color: #999;
-  text-align: center;
-  font-size: 13px;
-  line-height: 1.6;
-  margin-bottom: 28px;
+  color:#888;
+  text-align:center;
+  font-size:12px;
+  line-height:1.6;
+  margin-bottom:24px;
 }
 .asset {
-  border: 1px solid #333;
-  background: #111;
-  padding: 17px;
-  margin: 12px 0;
+  padding:15px;
+  background:#111;
+  border:1px solid #333;
+  margin:12px 0;
 }
 .asset strong {
-  display: block;
-  color: var(--gold);
-  font-size: 12px;
-  letter-spacing: .12em;
-  margin-bottom: 9px;
+  display:block;
+  color:var(--gold);
+  font-size:11px;
+  letter-spacing:.12em;
+  margin-bottom:10px;
 }
 .asset p {
-  color: #888;
-  font-size: 12px;
-  margin: 0 0 12px;
-  line-height: 1.5;
+  color:#888;
+  font-size:12px;
+  line-height:1.5;
 }
 .asset input {
-  width: 100%;
-  color: #aaa;
-  font-size: 12px;
+  width:100%;
+  color:#aaa;
+  font-size:12px;
 }
-#assetStatus {
-  color: #aaa;
-  font-size: 12px;
-  line-height: 1.6;
-  min-height: 35px;
-  margin: 14px 0;
+#status {
+  min-height:34px;
+  color:#aaa;
+  font-size:12px;
+  line-height:1.5;
+  margin:15px 0;
 }
-#launch {
-  width: 100%;
-  margin-top: 8px;
-  padding: 15px;
-  letter-spacing: .18em;
+button {
+  border:1px solid #66532d;
+  background:#171717;
+  color:var(--light);
+  padding:15px;
+  cursor:pointer;
+  letter-spacing:.12em;
 }
+#launch { width:100%; }
+button:disabled { opacity:.4; }
 #notice {
-  color: #777;
-  font-size: 10px;
-  margin-top: 12px;
-  text-align: center;
-  line-height: 1.5;
+  text-align:center;
+  color:#666;
+  font-size:10px;
+  line-height:1.5;
+  margin-top:14px;
 }
-@media(max-width:650px) {
-  .setup-card { padding: 22px; }
-}
-
-/* ---------- Stage (pure black, nothing but the starlings) ---------- */
 #app {
-  position: fixed;
-  inset: 0;
-  display: none;
-  background: #000;
-  cursor: none;
-  touch-action: none;
+  position:fixed;
+  inset:0;
+  display:none;
+  background:#000;
+  touch-action:manipulation;
 }
 #scene {
-  position: absolute;
-  inset: 0;
+  position:absolute;
+  inset:0;
 }
-#scene canvas {
-  display: block;
-  width: 100%;
-  height: 100%;
+canvas {
+  display:block;
+  width:100%;
+  height:100%;
 }
 </style>
 </head>
@@ -151,31 +131,32 @@ h1 {
 <body>
 
 <div id="setup">
-  <div class="setup-card">
+  <div class="panel">
     <div class="brand">W1 / AUDIO ORBIT</div>
     <h1>MURMURATION</h1>
     <div class="intro">
-      A living flock of light that moves with the music.<br>
-      Now and then the flock gathers into the silhouette of one of your images.
+      A living flock of light responding to music.
+      Images emerge from the movement of the flock.
     </div>
 
     <div class="asset">
-      <strong>01 / SELECT AUDIO</strong>
-      <p>Choose one music file to analyze and play.</p>
+      <strong>01 / AUDIO</strong>
+      <p>Select a music file.</p>
       <input id="audioFile" type="file" accept="audio/*">
     </div>
 
     <div class="asset">
-      <strong>02 / SELECT IMAGE FOLDER</strong>
-      <p>Choose a folder of images. Each subject is cut out and the flock forms its shape.</p>
+      <strong>02 / IMAGE FOLDER</strong>
+      <p>Select a folder containing your images.</p>
       <input id="imageFolder" type="file" accept="image/*" webkitdirectory multiple>
     </div>
 
-    <div id="assetStatus">Select both assets to continue.</div>
+    <div id="status">Select both assets to continue.</div>
     <button id="launch" disabled>INITIALIZE VISUALIZER</button>
+
     <div id="notice">
-      Starts full screen with no on-screen text, ready to record.<br>
-      Double-tap to pause. Tap to resume.
+      Full-screen playback. Double-tap to pause.
+      Tap once to resume.
     </div>
   </div>
 </div>
@@ -184,1054 +165,858 @@ h1 {
   <div id="scene"></div>
 </div>
 
-<audio id="player" crossorigin="anonymous" playsinline></audio>
+<audio id="player" playsinline></audio>
 
-<script src="https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.min.js"></script>
+<script type="module">
 
-<script>
-(() => {
-"use strict";
+import * as THREE from
+"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js";
 
-/* -------------------------------------------------------
-   SETTINGS
-------------------------------------------------------- */
+import { GPUComputationRenderer } from
+"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/misc/GPUComputationRenderer.js";
 
-const START_DELAY_MS = 2000;
-const BIRDS = 12000;
-const TRAIL_STEPS = 4;
-const TRAIL_LAG = .045;
+/* ================================================
+   CONFIGURATION
+================================================ */
 
-const CYCLE_LEN = 14;          // continuous morph cycle between silhouettes
-const SILHOUETTE_SIZE = 8.5;
-const SILHOUETTE_DEPTH = 2.0;
-const EDGE_SHARE = .42;
-const SHAPE_ACCURACY = .52;
-const BRIGHTNESS = .92;
+const TEX_SIZE = 128;
+const TOTAL = TEX_SIZE * TEX_SIZE;
 
-const SPREAD_MULT = 3.0;       // 3x spatial variation for the free-flying flock
+const TRAIL_PARTS = 4;
 
-const WORK_SIZE = 128;
-const FOV = 48;
+const CYCLE = 14;
+const FREE_END = 4;
+const GATHER_END = 7;
+const HOLD_END = 11;
 
-/* -------------------------------------------------------
-   ASSETS
-------------------------------------------------------- */
+const SHAPE_SIZE = 8.5;
+
+const mobile =
+  /Android|iPhone|iPad|iPod/i.test(navigator.userAgent);
+
+const memory = navigator.deviceMemory || 4;
+
+const BIRD_COUNT = mobile
+  ? (memory <= 3 ? 4096 : 8192)
+  : 12000;
+
+const START_DELAY = 2000;
+
+/* ================================================
+   DOM
+================================================ */
+
+const setup = document.getElementById("setup");
+const app = document.getElementById("app");
+const sceneHolder = document.getElementById("scene");
 
 const audioInput = document.getElementById("audioFile");
-const folderInput = document.getElementById("imageFolder");
-const launchButton = document.getElementById("launch");
-const assetStatus = document.getElementById("assetStatus");
+const imageInput = document.getElementById("imageFolder");
+const launch = document.getElementById("launch");
+const status = document.getElementById("status");
+
 const player = document.getElementById("player");
 
 let audioFile = null;
 let imageFiles = [];
 let shapes = [];
-let imageIndex = 0;
+let currentShape = 0;
 
-const supportedImage = /\.(png|jpe?g|webp|gif|bmp|avif)$/i;
+/* ================================================
+   FILES
+================================================ */
 
-audioInput.addEventListener("change", () => {
+audioInput.onchange = () => {
   audioFile = audioInput.files[0] || null;
-  updateAssetStatus();
-});
+  updateStatus();
+};
 
-folderInput.addEventListener("change", () => {
-  imageFiles = Array.from(folderInput.files)
-    .filter(file => supportedImage.test(file.name))
+imageInput.onchange = () => {
+  imageFiles = Array.from(imageInput.files)
+    .filter(f => /\.(png|jpe?g|webp|bmp|gif|avif)$/i.test(f.name))
     .sort((a,b) => a.name.localeCompare(b.name));
 
-  updateAssetStatus();
-});
+  updateStatus();
+};
 
-function updateAssetStatus() {
-  const audioText = audioFile ? audioFile.name : "Audio not selected";
-  const imageText = imageFiles.length
-    ? imageFiles.length + " image files found"
-    : "No image files found";
+function updateStatus() {
+  status.textContent =
+    (audioFile ? audioFile.name : "Audio missing") +
+    " / " +
+    imageFiles.length + " images";
 
-  assetStatus.textContent = audioText + " / " + imageText;
-  launchButton.disabled = !(audioFile && imageFiles.length);
+  launch.disabled = !(audioFile && imageFiles.length);
 }
 
-/* -------------------------------------------------------
-   DOM / AUDIO STATE
-------------------------------------------------------- */
-
-const app = document.getElementById("app");
-const sceneHolder = document.getElementById("scene");
+/* ================================================
+   AUDIO
+================================================ */
 
 let audioContext;
 let analyser;
-let audioSource;
-let frequencyData;
-let audioReady = false;
-let hasPlayed = false;
+let audioData;
 
-const bands = [0,0,0,0,0,0];
-const bandRanges = [
+const bands = new Float32Array(6);
+const smoothBands = new Float32Array(6);
+
+const ranges = [
   [20,60],
   [60,250],
   [250,500],
   [500,2000],
   [2000,6000],
-  [6000,20000]
+  [6000,16000]
 ];
 
-const SPEC_BINS = 16;
-const spec = new Float32Array(SPEC_BINS);
-const specPeak = new Float32Array(SPEC_BINS);
-const specShift = Array.from({ length: SPEC_BINS }, () => new THREE.Vector3());
-const specShiftVel = Array.from({ length: SPEC_BINS }, () => new THREE.Vector3());
-let specRanges = [];
-
-function binRange(minHz, maxHz) {
-  const nyquist = audioContext.sampleRate / 2;
-  const binHz = nyquist / frequencyData.length;
-
-  const start = Math.max(0, Math.floor(minHz / binHz));
-  const end = Math.max(start, Math.min(frequencyData.length - 1, Math.ceil(maxHz / binHz)));
-
-  return [start,end];
-}
-
-function averageBins(start,end) {
-  let sum = 0;
-  for (let i=start;i<=end;i++) sum += frequencyData[i];
-  return (sum / (end-start+1)) / 255;
-}
-
-function buildSpecRanges() {
-  specRanges = [];
-  const lo = 40, hi = 12000;
-
-  for (let k=0;k<SPEC_BINS;k++) {
-    const f0 = lo * Math.pow(hi/lo, k/SPEC_BINS);
-    const f1 = lo * Math.pow(hi/lo, (k+1)/SPEC_BINS);
-    specRanges.push(binRange(f0,f1));
-  }
-}
-
-function updateAudioBands(dt) {
-  if (!analyser) {
-    for (let i=0;i<6;i++) bands[i] *= .92;
-    for (let i=0;i<SPEC_BINS;i++) {
-      spec[i] *= .9;
-      specShift[i].multiplyScalar(.95);
-    }
-    return;
-  }
-
-  analyser.getByteFrequencyData(frequencyData);
-
-  const attack = initFrames < 60 ? .7 : .45;
-  const decay = .16;
-
-  for (let i=0;i<6;i++) {
-    const [start,end] = binRange(bandRanges[i][0], bandRanges[i][1]);
-    const val = averageBins(start,end);
-    const speed = val > bands[i] ? attack : decay;
-    bands[i] += (val - bands[i]) * speed;
-  }
-
-  for (let k=0;k<SPEC_BINS;k++) {
-    const [start,end] = specRanges[k];
-    let value = averageBins(start,end) * (1 + (k/SPEC_BINS)*1.15);
-    value = Math.min(1, value);
-
-    const speed = value > spec[k] ? .65 : .14;
-    spec[k] += (value - spec[k]) * speed;
-
-    const rise = value - specPeak[k];
-    specPeak[k] += (value - specPeak[k]) * 0.08;
-
-    if (rise > 0.14 && value > 0.25) {
-      const strength = Math.min(1.8, rise * 4.5 + value * 0.8);
-      const theta = Math.random() * Math.PI * 2;
-      const phi = Math.acos(2 * Math.random() - 1);
-      specShiftVel[k].x += Math.sin(phi) * Math.cos(theta) * strength * 4.5;
-      specShiftVel[k].y += Math.cos(phi) * strength * 3.2;
-      specShiftVel[k].z += Math.sin(phi) * Math.sin(theta) * strength * 4.5;
-    }
-
-    specShift[k].x += specShiftVel[k].x * dt;
-    specShift[k].y += specShiftVel[k].y * dt;
-    specShift[k].z += specShiftVel[k].z * dt;
-
-    specShiftVel[k].multiplyScalar(Math.pow(0.28, dt));
-    specShift[k].multiplyScalar(Math.pow(0.45, dt));
-  }
-}
+let audioEnergy = 0;
+let smoothEnergy = 0;
+let audioReady = false;
 
 async function initializeAudio() {
   if (audioReady) {
-    if (audioContext.state === "suspended") await audioContext.resume();
+    if (audioContext.state === "suspended")
+      await audioContext.resume();
     return;
   }
 
-  audioContext = new (window.AudioContext || window.webkitAudioContext)();
+  audioContext = new (
+    window.AudioContext || window.webkitAudioContext
+  )();
+
   analyser = audioContext.createAnalyser();
-  analyser.fftSize = 4096;
-  analyser.smoothingTimeConstant = .58;
+  analyser.fftSize = 2048;
+  analyser.smoothingTimeConstant = .78;
 
-  frequencyData = new Uint8Array(analyser.frequencyBinCount);
+  audioData = new Uint8Array(analyser.frequencyBinCount);
 
-  audioSource = audioContext.createMediaElementSource(player);
-  audioSource.connect(analyser);
+  const source = audioContext.createMediaElementSource(player);
+
+  source.connect(analyser);
   analyser.connect(audioContext.destination);
 
-  buildSpecRanges();
   audioReady = true;
 
-  if (audioContext.state === "suspended") await audioContext.resume();
+  await audioContext.resume();
 }
 
-/* -------------------------------------------------------
-   SILHOUETTE EXTRACTION
-------------------------------------------------------- */
+function frequencyBin(hz) {
+  return Math.floor(
+    hz / (audioContext.sampleRate / analyser.fftSize)
+  );
+}
 
-const FALLBACK_COLOR = {r:210,g:175,b:100};
-const DIRS = [[1,0],[1,1],[0,1],[-1,1],[-1,0],[-1,-1],[0,-1],[1,-1]];
+function updateAudio(dt) {
+  if (!analyser) return;
 
-function otsuThreshold(values, bins) {
-  const hist = new Float64Array(bins);
-  for (let i=0;i<values.length;i++) hist[values[i]]++;
+  analyser.getByteFrequencyData(audioData);
 
-  const total = values.length;
-  let sumAll = 0;
-  for (let i=0;i<bins;i++) sumAll += i*hist[i];
+  for (let i=0;i<6;i++) {
+    const start = frequencyBin(ranges[i][0]);
+    const end = Math.min(
+      audioData.length-1,
+      frequencyBin(ranges[i][1])
+    );
 
-  let sumB = 0, wB = 0, best = 0, threshold = 0;
+    let total = 0;
 
-  for (let t=0;t<bins;t++) {
-    wB += hist[t];
-    if (!wB) continue;
+    for (let j=start;j<=end;j++)
+      total += audioData[j];
 
-    const wF = total - wB;
-    if (!wF) break;
+    const value = total / Math.max(1,end-start+1) / 255;
 
-    sumB += t*hist[t];
-    const mB = sumB / wB;
-    const mF = (sumAll - sumB) / wF;
-    const between = wB*wF*(mB-mF)*(mB-mF);
+    bands[i] += (value-bands[i]) *
+      (value > bands[i] ? .28 : .09);
 
-    if (between > best) { best = between; threshold = t; }
+    smoothBands[i] += (bands[i]-smoothBands[i]) *
+      Math.min(1,dt*2.5);
   }
 
-  return threshold;
+  audioEnergy =
+    smoothBands.reduce((a,b)=>a+b,0)/6;
+
+  smoothEnergy +=
+    (audioEnergy-smoothEnergy) *
+    Math.min(1,dt*1.5);
 }
 
-function median(arr) {
-  if (!arr.length) return 0;
-  const sorted = arr.slice().sort((a,b)=>a-b);
-  return sorted[Math.floor(sorted.length/2)];
-}
+/* ================================================
+   IMAGE EXTRACTION
+================================================ */
 
-function dilate(mask,w,h) {
-  const out = new Uint8Array(w*h);
-  for (let y=0;y<h;y++) {
-    for (let x=0;x<w;x++) {
-      let on = 0;
-      for (let dy=-1;dy<=1 && !on;dy++) {
-        for (let dx=-1;dx<=1;dx++) {
-          const nx = x+dx, ny = y+dy;
-          if (nx>=0 && ny>=0 && nx<w && ny<h && mask[ny*w+nx]) { on = 1; break; }
-        }
-      }
-      out[y*w+x] = on;
-    }
-  }
-  return out;
-}
+const WORK = 128;
 
-function erode(mask,w,h) {
-  const out = new Uint8Array(w*h);
-  for (let y=0;y<h;y++) {
-    for (let x=0;x<w;x++) {
-      let on = 1;
-      for (let dy=-1;dy<=1 && on;dy++) {
-        for (let dx=-1;dx<=1;dx++) {
-          const nx = x+dx, ny = y+dy;
-          if (!(nx>=0 && ny>=0 && nx<w && ny<h && mask[ny*w+nx])) { on = 0; break; }
-        }
-      }
-      out[y*w+x] = on;
-    }
-  }
-  return out;
-}
+const FALLBACK = new THREE.Color("#d5b46b");
 
-function fillHoles(mask,w,h) {
-  const reached = new Uint8Array(w*h);
-  const stack = [];
-
-  const push = (x,y) => {
-    if (x<0 || y<0 || x>=w || y>=h) return;
-    const i = y*w+x;
-    if (mask[i] || reached[i]) return;
-    reached[i] = 1;
-    stack.push(i);
-  };
-
-  for (let x=0;x<w;x++) { push(x,0); push(x,h-1); }
-  for (let y=0;y<h;y++) { push(0,y); push(w-1,y); }
-
-  while (stack.length) {
-    const i = stack.pop();
-    const x = i % w, y = (i - x) / w;
-    push(x+1,y); push(x-1,y); push(x,y+1); push(x,y-1);
-  }
-
-  const out = new Uint8Array(w*h);
-  for (let i=0;i<w*h;i++) out[i] = (mask[i] || !reached[i]) ? 1 : 0;
-  return out;
-}
-
-function largestComponent(mask,w,h) {
-  const label = new Int32Array(w*h);
-  let best = 0, bestId = 0, id = 0;
-
-  for (let start=0;start<w*h;start++) {
-    if (!mask[start] || label[start]) continue;
-
-    id++;
-    let size = 0;
-    const stack = [start];
-    label[start] = id;
-
-    while (stack.length) {
-      const i = stack.pop();
-      size++;
-      const x = i % w, y = (i - x) / w;
-
-      for (let d=0;d<8;d++) {
-        const nx = x+DIRS[d][0], ny = y+DIRS[d][1];
-        if (nx<0 || ny<0 || nx>=w || ny>=h) continue;
-        const ni = ny*w+nx;
-        if (mask[ni] && !label[ni]) { label[ni] = id; stack.push(ni); }
-      }
-    }
-
-    if (size > best) { best = size; bestId = id; }
-  }
-
-  const out = new Uint8Array(w*h);
-  if (!bestId) return {mask:out, area:0};
-
-  for (let i=0;i<w*h;i++) if (label[i] === bestId) out[i] = 1;
-  return {mask:out, area:best};
-}
-
-function countOn(mask) {
-  let n = 0;
-  for (let i=0;i<mask.length;i++) n += mask[i];
-  return n;
-}
-
-function borderFraction(mask,w,h) {
-  let on = 0, total = 0;
-  for (let x=0;x<w;x++) { on += mask[x] + mask[(h-1)*w+x]; total += 2; }
-  for (let y=1;y<h-1;y++) { on += mask[y*w] + mask[y*w+w-1]; total += 2; }
-  return on / total;
-}
-
-function buildMask(data,w,h) {
-  const n = w*h;
-  let mask = new Uint8Array(n);
-
-  let transparent = 0;
-  for (let i=0;i<n;i++) if (data[i*4+3] < 128) transparent++;
-
-  if (transparent / n > .02 && transparent / n < .95) {
-    for (let i=0;i<n;i++) mask[i] = data[i*4+3] >= 128 ? 1 : 0;
-  } else {
-    const br = [], bg = [], bb = [];
-    const addBorder = (x,y) => {
-      const i = (y*w+x)*4;
-      br.push(data[i]); bg.push(data[i+1]); bb.push(data[i+2]);
-    };
-    for (let x=0;x<w;x++) { addBorder(x,0); addBorder(x,h-1); }
-    for (let y=1;y<h-1;y++) { addBorder(0,y); addBorder(w-1,y); }
-
-    const mr = median(br), mg = median(bg), mb = median(bb);
-
-    const dist = new Uint8Array(n);
-    for (let i=0;i<n;i++) {
-      const dr = data[i*4]-mr, dg = data[i*4+1]-mg, db = data[i*4+2]-mb;
-      dist[i] = Math.min(255, Math.round(Math.sqrt(dr*dr+dg*dg+db*db) * 255/441));
-    }
-
-    const t = Math.max(otsuThreshold(dist,256), 14);
-    for (let i=0;i<n;i++) mask[i] = dist[i] > t ? 1 : 0;
-
-    const frac = countOn(mask) / n;
-
-    if (frac < .03 || frac > .9) {
-      const lum = new Uint8Array(n);
-      for (let i=0;i<n;i++) {
-        lum[i] = Math.round(.299*data[i*4] + .587*data[i*4+1] + .114*data[i*4+2]);
-      }
-
-      const lt = otsuThreshold(lum,256);
-      const bright = new Uint8Array(n);
-      for (let i=0;i<n;i++) bright[i] = lum[i] > lt ? 1 : 0;
-
-      const dark = new Uint8Array(n);
-      for (let i=0;i<n;i++) dark[i] = bright[i] ? 0 : 1;
-
-      mask = borderFraction(bright,w,h) < borderFraction(dark,w,h) ? bright : dark;
-    }
-  }
-
-  mask = erode(dilate(mask,w,h),w,h);
-  mask = fillHoles(mask,w,h);
-  mask = dilate(erode(mask,w,h),w,h);
-
-  return largestComponent(mask,w,h);
-}
-
-function distanceTransform(mask,w,h) {
-  const INF = 1e9;
-  const d = new Float32Array(w*h);
-
-  for (let i=0;i<w*h;i++) d[i] = mask[i] ? INF : 0;
-
-  const at = (x,y) => (x<0||y<0||x>=w||y>=h) ? 0 : d[y*w+x];
-
-  for (let y=0;y<h;y++) {
-    for (let x=0;x<w;x++) {
-      const i = y*w+x;
-      if (!mask[i]) continue;
-      d[i] = Math.min(
-        d[i],
-        at(x-1,y)+1, at(x,y-1)+1,
-        at(x-1,y-1)+1.414, at(x+1,y-1)+1.414
-      );
-    }
-  }
-
-  for (let y=h-1;y>=0;y--) {
-    for (let x=w-1;x>=0;x--) {
-      const i = y*w+x;
-      if (!mask[i]) continue;
-      d[i] = Math.min(
-        d[i],
-        at(x+1,y)+1, at(x,y+1)+1,
-        at(x+1,y+1)+1.414, at(x-1,y+1)+1.414
-      );
-    }
-  }
-
-  return d;
-}
-
-function dominantColorFromMask(data,mask,n) {
-  const buckets = new Map();
-
-  for (let i=0;i<n;i++) {
-    if (!mask[i]) continue;
-
-    const r = data[i*4], g = data[i*4+1], b = data[i*4+2];
-    if (Math.max(r,g,b) < 28) continue;
-
-    const key = Math.round(r/32) + "," + Math.round(g/32) + "," + Math.round(b/32);
-    const entry = buckets.get(key) || {count:0,r:0,g:0,b:0};
-
-    entry.count++;
-    entry.r += r; entry.g += g; entry.b += b;
-    buckets.set(key,entry);
-  }
-
-  let winner = null;
-  for (const value of buckets.values()) {
-    if (!winner || value.count > winner.count) winner = value;
-  }
-
-  if (!winner) return {...FALLBACK_COLOR};
-
-  return {
-    r:Math.round(winner.r / winner.count),
-    g:Math.round(winner.g / winner.count),
-    b:Math.round(winner.b / winner.count)
-  };
-}
-
-function colorToHue(c) {
-  const r = c.r/255, g = c.g/255, b = c.b/255;
-  const max = Math.max(r,g,b), min = Math.min(r,g,b);
-  const d = max - min;
-
-  if (max === 0 || d / max < .15) return Math.random();
-
-  let h;
-  if (max === r) h = ((g-b)/d) % 6;
-  else if (max === g) h = (b-r)/d + 2;
-  else h = (r-g)/d + 4;
-
-  h /= 6;
-  return h < 0 ? h + 1 : h;
-}
-
-function fallbackPool() {
-  const pts = [];
-  const edge = [];
-  const rx = 40, ry = 50;
-
-  for (let y=-ry;y<=ry;y++) {
-    for (let x=-rx;x<=rx;x++) {
-      const e = (x*x)/(rx*rx) + (y*y)/(ry*ry);
-      if (e > 1) continue;
-
-      const d = 1 - Math.sqrt(e);
-      if (d < .03) edge.push(pts.length/3);
-      pts.push(x, -y, d);
-    }
-  }
-
-  const scale = SILHOUETTE_SIZE / (ry*2);
-  for (let i=0;i<pts.length;i+=3) { pts[i] *= scale; pts[i+1] *= scale; }
-
-  return {pts:new Float32Array(pts), edge:new Uint32Array(edge), cell:scale};
-}
-
-function loadImage(file) {
-  return new Promise((resolve,reject) => {
+function extractImage(file) {
+  return new Promise(resolve => {
+    const image = new Image();
     const url = URL.createObjectURL(file);
-    const img = new Image();
-    img.onload = () => { URL.revokeObjectURL(url); resolve(img); };
-    img.onerror = () => { URL.revokeObjectURL(url); reject(new Error("decode failed")); };
-    img.src = url;
+
+    image.onload = () => {
+      const canvas = document.createElement("canvas");
+      canvas.width = WORK;
+      canvas.height = WORK;
+
+      const ctx = canvas.getContext("2d", {
+        willReadFrequently:true
+      });
+
+      const scale = Math.min(
+        WORK/image.naturalWidth,
+        WORK/image.naturalHeight
+      );
+
+      const w = image.naturalWidth*scale;
+      const h = image.naturalHeight*scale;
+
+      ctx.clearRect(0,0,WORK,WORK);
+      ctx.drawImage(
+        image,
+        (WORK-w)/2,
+        (WORK-h)/2,
+        w,h
+      );
+
+      const pixels = ctx.getImageData(
+        0,0,WORK,WORK
+      ).data;
+
+      const mask = new Uint8Array(TOTAL);
+
+      let br=0,bg=0,bb=0;
+
+      const corners = [
+        0,
+        WORK-1,
+        (WORK-1)*WORK,
+        TOTAL-1
+      ];
+
+      for (const i of corners) {
+        br += pixels[i*4];
+        bg += pixels[i*4+1];
+        bb += pixels[i*4+2];
+      }
+
+      br/=4; bg/=4; bb/=4;
+
+      const transparent = corners.every(
+        i => pixels[i*4+3]<128
+      );
+
+      const buckets = new Map();
+
+      for (let i=0;i<TOTAL;i++) {
+        const r=pixels[i*4];
+        const g=pixels[i*4+1];
+        const b=pixels[i*4+2];
+        const a=pixels[i*4+3];
+
+        const distance = Math.sqrt(
+          (r-br)**2+(g-bg)**2+(b-bb)**2
+        );
+
+        mask[i] = transparent
+          ? (a>100 ? 1:0)
+          : (distance>38 ? 1:0);
+
+        if (!mask[i]) continue;
+        if (Math.max(r,g,b)<25) continue;
+
+        const key =
+          Math.round(r/32)+","+
+          Math.round(g/32)+","+
+          Math.round(b/32);
+
+        const v=buckets.get(key) ||
+          {n:0,r:0,g:0,b:0};
+
+        v.n++;
+        v.r+=r;
+        v.g+=g;
+        v.b+=b;
+
+        buckets.set(key,v);
+      }
+
+      let dominant=null;
+
+      for (const value of buckets.values()) {
+        if (!dominant || value.n>dominant.n)
+          dominant=value;
+      }
+
+      const color = dominant
+        ? new THREE.Color(
+            dominant.r/dominant.n/255,
+            dominant.g/dominant.n/255,
+            dominant.b/dominant.n/255
+          )
+        : FALLBACK.clone();
+
+      // Morphological smoothing
+      for (let pass=0;pass<2;pass++) {
+        const next = new Uint8Array(TOTAL);
+
+        for (let y=1;y<WORK-1;y++) {
+          for (let x=1;x<WORK-1;x++) {
+            let sum=0;
+
+            for (let dy=-1;dy<=1;dy++)
+              for (let dx=-1;dx<=1;dx++)
+                sum+=mask[(y+dy)*WORK+x+dx];
+
+            next[y*WORK+x]=sum>=5?1:0;
+          }
+        }
+
+        mask.set(next);
+      }
+
+      // Bounding box
+      let minX=WORK,maxX=0,minY=WORK,maxY=0;
+
+      for (let y=0;y<WORK;y++) {
+        for (let x=0;x<WORK;x++) {
+          if (!mask[y*WORK+x]) continue;
+
+          minX=Math.min(minX,x);
+          maxX=Math.max(maxX,x);
+          minY=Math.min(minY,y);
+          maxY=Math.max(maxY,y);
+        }
+      }
+
+      if (maxX<=minX || maxY<=minY) {
+        resolve(makeFallback(color));
+        URL.revokeObjectURL(url);
+        return;
+      }
+
+      const cx=(minX+maxX)/2;
+      const cy=(minY+maxY)/2;
+
+      const fit=SHAPE_SIZE/
+        Math.max(maxX-minX,maxY-minY);
+
+      const points=[];
+
+      for (let i=0;i<TOTAL;i++) {
+        if (!mask[i]) continue;
+
+        const x=i%WORK;
+        const y=Math.floor(i/WORK);
+
+        points.push(
+          (x-cx)*fit,
+          -(y-cy)*fit,
+          (Math.random()-.5)*.5
+        );
+      }
+
+      resolve({
+        color,
+        points
+      });
+
+      URL.revokeObjectURL(url);
+    };
+
+    image.onerror=()=>{
+      URL.revokeObjectURL(url);
+      resolve(makeFallback(FALLBACK.clone()));
+    };
+
+    image.src=url;
   });
 }
 
-async function extractSilhouette(file) {
-  try {
-    const img = await loadImage(file);
+function makeFallback(color) {
+  const points=[];
 
-    const scale = Math.min(1, WORK_SIZE / Math.max(img.naturalWidth, img.naturalHeight));
-    const w = Math.max(16, Math.round(img.naturalWidth * scale));
-    const h = Math.max(16, Math.round(img.naturalHeight * scale));
+  for (let i=0;i<TOTAL;i++) {
+    const a=Math.random()*Math.PI*2;
+    const r=Math.sqrt(Math.random());
 
-    const canvas = document.createElement("canvas");
-    canvas.width = w;
-    canvas.height = h;
-
-    const ctx = canvas.getContext("2d", {willReadFrequently:true});
-    ctx.drawImage(img,0,0,w,h);
-
-    const data = ctx.getImageData(0,0,w,h).data;
-    const {mask, area} = buildMask(data,w,h);
-
-    if (area < 40) return {color:{...FALLBACK_COLOR}, pool:fallbackPool()};
-
-    const color = dominantColorFromMask(data,mask,w*h);
-    const dist = distanceTransform(mask,w,h);
-
-    let minX = w, maxX = 0, minY = h, maxY = 0, maxD = 0;
-    for (let y=0;y<h;y++) {
-      for (let x=0;x<w;x++) {
-        const i = y*w+x;
-        if (!mask[i]) continue;
-        if (x < minX) minX = x;
-        if (x > maxX) maxX = x;
-        if (y < minY) minY = y;
-        if (y > maxY) maxY = y;
-        if (dist[i] > maxD) maxD = dist[i];
-      }
-    }
-
-    const cx = (minX + maxX + 1) / 2;
-    const cy = (minY + maxY + 1) / 2;
-    const fit = SILHOUETTE_SIZE / Math.max(maxX - minX + 1, maxY - minY + 1, 1);
-
-    const pts = [];
-    const edge = [];
-
-    for (let y=0;y<h;y++) {
-      for (let x=0;x<w;x++) {
-        const i = y*w+x;
-        if (!mask[i]) continue;
-
-        if (dist[i] <= 1.5) edge.push(pts.length/3);
-
-        pts.push(
-          (x + .5 - cx) * fit,
-          -(y + .5 - cy) * fit,
-          maxD > 0 ? dist[i] / maxD : 0
-        );
-      }
-    }
-
-    return {
-      color,
-      pool:{pts:new Float32Array(pts), edge:new Uint32Array(edge), cell:fit}
-    };
-
-  } catch (error) {
-    console.warn("Silhouette extraction failed for", file.name, error);
-    return {color:{...FALLBACK_COLOR}, pool:fallbackPool()};
+    points.push(
+      Math.cos(a)*r*4,
+      Math.sin(a)*r*5,
+      (Math.random()-.5)*.4
+    );
   }
+
+  return {color,points};
 }
 
-async function prepareSilhouettes() {
-  shapes = [];
+async function prepareImages() {
+  shapes=[];
 
   for (let i=0;i<imageFiles.length;i++) {
-    assetStatus.textContent =
-      "Extracting silhouettes: " + (i+1) + " / " + imageFiles.length;
+    status.textContent=
+      "Preparing images "+(i+1)+" / "+imageFiles.length;
 
-    const result = await extractSilhouette(imageFiles[i]);
-    shapes.push({hue:colorToHue(result.color), pool:result.pool});
+    shapes.push(await extractImage(imageFiles[i]));
 
     await new Promise(requestAnimationFrame);
   }
 }
 
-/* -------------------------------------------------------
-   THREE.JS SCENE
-------------------------------------------------------- */
+/* ================================================
+   TARGET TEXTURE
+================================================ */
 
-let renderer, scene, camera, clock;
-let flock, flockGeometry, flockMaterial;
+let targetTexture;
 
-let flockTime = 0;
-let cycleTime = 0;
-let orbitAngle = 0;
-let orbitSpeed = .20;
-let camDist = 20;
-let reveal = 0;
-let yawSet = false;
-let hueNow = .08;
-let hueTarget = .08;
+function createTargetTexture(shape) {
+  const data=new Float32Array(TOTAL*4);
 
-let bassAverage = 0;
-let lastBeat = -10;
-let initFrames = 0;
+  const points=shape.points;
+  const count=points.length/3;
 
-const TAN_HALF_FOV = Math.tan((FOV/2) * Math.PI/180);
-const LOOK_AT = new THREE.Vector3();
-const SMOOTH_LOOK = new THREE.Vector3();
+  for (let i=0;i<TOTAL;i++) {
+    const index=Math.floor(Math.random()*count);
 
-/* Must match flockCenter() in the vertex shader. */
-function flockCenter(t, out) {
-  out.set(
-    Math.sin(t * 0.19) * 9.5 + Math.sin(t * 0.43 + 1.2) * 3.8 + Math.cos(t * 0.11) * 4.5,
-    Math.sin(t * 0.27 + 0.7) * 5.2 + Math.cos(t * 0.17) * 2.6,
-    Math.cos(t * 0.16) * 8.5 + Math.sin(t * 0.31 + 2.4) * 3.2
+    data[i*4]=points[index*3];
+    data[i*4+1]=points[index*3+1];
+    data[i*4+2]=points[index*3+2];
+    data[i*4+3]=1;
+  }
+
+  const texture=new THREE.DataTexture(
+    data,
+    TEX_SIZE,
+    TEX_SIZE,
+    THREE.RGBAFormat,
+    THREE.FloatType
   );
-  return out;
+
+  texture.minFilter=THREE.NearestFilter;
+  texture.magFilter=THREE.NearestFilter;
+  texture.generateMipmaps=false;
+  texture.needsUpdate=true;
+
+  return texture;
 }
 
-const uniforms = {
-  uTime:{value:0},
-  uCycle:{value:0},
-  uMorph:{value:0},
-  uLag:{value:TRAIL_LAG},
-  uAudio:{value:0},
-  uBass:{value:0},
-  uMid:{value:0},
-  uTreble:{value:0},
-  uBeatT:{value:-100},
-  uBeatS:{value:0},
-  uYaw:{value:0},
-  uHue:{value:.08},
-  uReveal:{value:0},
-  uBright:{value:BRIGHTNESS},
-  uAccuracy:{value:SHAPE_ACCURACY},
-  uSpread:{value:SPREAD_MULT},
-  uPxScale:{value:1000},
-  uSpec:{value:spec},
-  uSpecShift:{value:specShift}
-};
+/* ================================================
+   GPU SIMULATION
+================================================ */
 
-function computeCameraDistance() {
-  const aspect = window.innerWidth / window.innerHeight;
-  const needW = 16;
-  const needH = 11.5;
+let gpu;
+let positionVariable;
+let velocityVariable;
 
-  const distW = needW / (2 * TAN_HALF_FOV * aspect);
-  const distH = needH / (2 * TAN_HALF_FOV);
+let renderer,scene,camera;
+let flock,geometry,material;
 
-  camDist = Math.max(distW, distH);
+let simulationTime=0;
+let cycleTime=0;
+
+let phase=0;
+let initialized=false;
+
+const computeShader=`
+uniform float uTime;
+uniform float uPhase;
+uniform float uAudio;
+uniform float uBass;
+uniform float uMid;
+uniform float uTreble;
+uniform sampler2D uTarget;
+
+float hash(vec3 p) {
+  return fract(
+    sin(dot(p,vec3(127.1,311.7,74.7)))*
+    43758.5453
+  );
 }
 
-function updatePixelScale() {
-  const size = renderer.getDrawingBufferSize(new THREE.Vector2());
-  uniforms.uPxScale.value = size.y / (2 * TAN_HALF_FOV);
+vec3 flowField(vec3 p,float t) {
+
+  vec3 f;
+
+  f.x=sin(p.y*.23+t*.42)+cos(p.z*.19-t*.31);
+  f.y=sin(p.z*.25+t*.36)+cos(p.x*.17+t*.29);
+  f.z=sin(p.x*.21-t*.33)+cos(p.y*.19+t*.27);
+
+  return normalize(f+vec3(.0001));
 }
+
+void main() {
+
+  vec2 uv=gl_FragCoord.xy/resolution.xy;
+
+  vec4 posData=texture2D(texturePosition,uv);
+  vec3 pos=posData.xyz;
+
+  vec3 vel=texture2D(textureVelocity,uv).xyz;
+
+  vec3 target=texture2D(uTarget,uv).xyz;
+
+  float seed=hash(vec3(uv,1.7));
+
+  float gather=smoothstep(0.0,.22,uPhase);
+  float holding=1.0-smoothstep(.22,.50,uPhase);
+  float release=smoothstep(.50,.78,uPhase);
+
+  // Four-stage cycle:
+  // Free flight -> gather -> hold -> release
+
+  float shapePhase=clamp(gather*(1.0-release),0.0,1.0);
+
+  float lock=step(.25,seed);
+
+  // 75% seated during the hold
+  float holdLock=mix(0.0,1.0,lock);
+
+  float pull=mix(
+    .12,
+    .95,
+    shapePhase
+  );
+
+  pull=mix(pull,holding*holdLock*.96,holding);
+
+  pull*=1.0-release;
+
+  vec3 flow=flowField(pos,uTime);
+
+  vec3 desired=flow*(1.8+uAudio*1.3);
+
+  // Independent movement across the flock
+  desired+=vec3(
+    sin(pos.y*.35+uTime),
+    cos(pos.z*.3+uTime*.8),
+    sin(pos.x*.27-uTime*.7)
+  )*.9;
+
+  // Shared spatial flow responds to the audio
+  desired*=1.0+uMid*.8;
+
+  // Bass creates an expanding impulse
+  desired+=normalize(pos+vec3(.001))*
+    uBass*2.5;
+
+  // Treble increases local movement
+  desired+=flow*uTreble*1.1;
+
+  // Shape attraction
+  vec3 attraction=target-pos;
+
+  desired+=attraction*pull*2.2;
+
+  // Continuous circulation around formed image
+  desired+=vec3(
+    -pos.y,
+    pos.x,
+    sin(pos.x*.2+uTime)
+  )*(.12+uTreble*.12)*(1.0-pull);
+
+  // Velocity has memory
+  vel=mix(
+    vel,
+    desired,
+    .035+pull*.065
+  );
+
+  vel*=.985;
+
+  // Limit maximum speed
+  float speed=length(vel);
+
+  if(speed>7.0)
+    vel=normalize(vel)*7.0;
+
+  pos+=vel*.016;
+
+  // Keep the flock inside its working volume
+  float d=length(pos);
+
+  if(d>35.0) {
+    vel-=normalize(pos)*2.0;
+  }
+
+  gl_FragColor=vec4(vel,1.0);
+}
+`;
+
+const positionShader=`
+void main() {
+
+  vec2 uv=gl_FragCoord.xy/resolution.xy;
+
+  vec3 pos=texture2D(texturePosition,uv).xyz;
+  vec3 vel=texture2D(textureVelocity,uv).xyz;
+
+  pos+=vel*.016;
+
+  gl_FragColor=vec4(pos,1.0);
+}
+`;
+
+/*
+  Position and velocity are independent GPU state.
+  The simulation retains both between frames.
+*/
+
+const correctedPositionShader=`
+uniform float uTime;
+
+void main() {
+
+  vec2 uv=gl_FragCoord.xy/resolution.xy;
+
+  vec3 pos=texture2D(texturePosition,uv).xyz;
+  vec3 vel=texture2D(textureVelocity,uv).xyz;
+
+  pos+=vel*.016;
+
+  gl_FragColor=vec4(pos,1.0);
+}
+`;
+
+/* ================================================
+   RENDER SHADERS
+================================================ */
+
+const vertexShader=`
+attribute vec2 aUV;
+attribute float aTrail;
+
+uniform sampler2D uPosition;
+uniform sampler2D uVelocity;
+uniform float uPixelRatio;
+uniform float uTime;
+uniform vec3 uColor;
+uniform float uBrightness;
+
+varying float vAlpha;
+varying vec3 vColor;
+
+void main() {
+
+  vec3 pos=texture2D(uPosition,aUV).xyz;
+  vec3 vel=texture2D(uVelocity,aUV).xyz;
+
+  float lag=aTrail*.055;
+
+  pos-=vel*lag;
+
+  vec4 mv=modelViewMatrix*vec4(pos,1.0);
+
+  float speed=length(vel);
+
+  gl_PointSize=clamp(
+    (2.0+aTrail*.5+speed*.16)*
+    uPixelRatio*
+    18.0/max(1.0,-mv.z),
+    1.0,
+    7.0
+  );
+
+  gl_Position=projectionMatrix*mv;
+
+  vAlpha=(1.0-aTrail*.20)*uBrightness;
+
+  vColor=uColor;
+}
+`;
+
+const fragmentShader=`
+varying float vAlpha;
+varying vec3 vColor;
+
+void main() {
+
+  vec2 p=gl_PointCoord-vec2(.5);
+
+  float d=length(p);
+
+  float core=1.0-smoothstep(.08,.32,d);
+  float glow=1.0-smoothstep(.10,.50,d);
+
+  float alpha=(core*.65+glow*.18)*vAlpha;
+
+  if(alpha<.015) discard;
+
+  gl_FragColor=vec4(
+    vColor*(1.0+core*.55),
+    alpha
+  );
+}
+`;
+
+/* ================================================
+   SCENE
+================================================ */
+
+const cameraTarget=new THREE.Vector3();
+const cameraPosition=new THREE.Vector3();
+
+let orbitAngle=0;
+let orbitSpeed=.08;
+let cameraDistance=25;
+
+let colorCurrent=new THREE.Color();
+let colorTarget=new THREE.Color();
 
 function initScene() {
-  scene = new THREE.Scene();
-  scene.background = new THREE.Color(0x000000);
 
-  camera = new THREE.PerspectiveCamera(
-    FOV,
-    window.innerWidth / window.innerHeight,
-    .1,
-    400
-  );
-
-  renderer = new THREE.WebGLRenderer({
+  renderer=new THREE.WebGLRenderer({
     antialias:false,
     alpha:false,
     powerPreference:"high-performance"
   });
 
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.75));
-  renderer.setSize(window.innerWidth, window.innerHeight);
-  renderer.outputColorSpace = THREE.SRGBColorSpace;
+  renderer.setPixelRatio(
+    Math.min(window.devicePixelRatio,mobile?1.25:1.5)
+  );
+
+  renderer.setSize(
+    window.innerWidth,
+    window.innerHeight
+  );
+
+  renderer.outputColorSpace=THREE.SRGBColorSpace;
+
   sceneHolder.appendChild(renderer.domElement);
 
-  clock = new THREE.Clock();
+  scene=new THREE.Scene();
+  scene.background=new THREE.Color(0x000000);
 
-  computeCameraDistance();
-  updatePixelScale();
+  camera=new THREE.PerspectiveCamera(
+    45,
+    window.innerWidth/window.innerHeight,
+    .1,
+    200
+  );
 
-  // Snap camera focus straight onto the flock center on frame 1
-  flockCenter(flockTime, LOOK_AT);
-  SMOOTH_LOOK.copy(LOOK_AT);
+  cameraDistance=mobile?29:25;
 
-  createFlock();
+  camera.position.set(0,0,cameraDistance);
 
-  window.addEventListener("resize", onResize);
-  document.addEventListener("fullscreenchange", onResize);
+  gpu=new GPUComputationRenderer(
+    TEX_SIZE,
+    TEX_SIZE,
+    renderer
+  );
+
+  const posTexture=gpu.createTexture();
+  const velTexture=gpu.createTexture();
+
+  const posData=posTexture.image.data;
+  const velData=velTexture.image.data;
+
+  for(let i=0;i<TOTAL;i++) {
+
+    const r=Math.random()*13;
+    const theta=Math.random()*Math.PI*2;
+    const phi=Math.acos(2*Math.random()-1);
+
+    posData[i*4]=r*Math.sin(phi)*Math.cos(theta);
+    posData[i*4+1]=r*Math.cos(phi);
+    posData[i*4+2]=r*Math.sin(phi)*Math.sin(theta);
+    posData[i*4+3]=1;
+
+    velData[i*4]=(Math.random()-.5)*.3;
+    velData[i*4+1]=(Math.random()-.5)*.3;
+    velData[i*4+2]=(Math.random()-.5)*.3;
+    velData[i*4+3]=1;
+  }
+
+  positionVariable=gpu.addVariable(
+    "texturePosition",
+    correctedPositionShader,
+    posTexture
+  );
+
+  velocityVariable=gpu.addVariable(
+    "textureVelocity",
+    computeShader,
+    velTexture
+  );
+
+  gpu.setVariableDependencies(
+    positionVariable,
+    [positionVariable,velocityVariable]
+  );
+
+  gpu.setVariableDependencies(
+    velocityVariable,
+    [positionVariable,velocityVariable]
+  );
+
+  positionVariable.material.uniforms.uTime={value:0};
+
+  velocityVariable.material.uniforms.uTime={value:0};
+  velocityVariable.material.uniforms.uPhase={value:0};
+  velocityVariable.material.uniforms.uAudio={value:0};
+  velocityVariable.material.uniforms.uBass={value:0};
+  velocityVariable.material.uniforms.uMid={value:0};
+  velocityVariable.material.uniforms.uTreble={value:0};
+  velocityVariable.material.uniforms.uTarget={value:null};
+
+  const error=gpu.init();
+
+  if(error) throw new Error(error);
+
+  createParticles();
+
+  window.addEventListener("resize",resize);
 }
 
-function onResize() {
-  if (!renderer) return;
+function createParticles() {
 
-  camera.aspect = window.innerWidth / window.innerHeight;
-  camera.updateProjectionMatrix();
-  renderer.setSize(window.innerWidth, window.innerHeight);
+  const positions=[];
+  const uvs=[];
+  const trails=[];
 
-  computeCameraDistance();
-  updatePixelScale();
-}
+  const count=Math.min(BIRD_COUNT,TOTAL);
 
-/* -------------------------------------------------------
-   THE FLOCK (Strict GLSL ES — Valid Top-Down Ordering)
-------------------------------------------------------- */
+  for(let i=0;i<count;i++) {
 
-const vertexShader = `
-  attribute vec2 aMisc;       // x: bird seed, y: trail index
-  attribute vec3 aTarget;     // current silhouette target
-  attribute vec3 aTargetNext; // next silhouette target
-  attribute float aGroup;     // frequency group index (0..1)
+    const x=i%TEX_SIZE;
+    const y=Math.floor(i/TEX_SIZE);
 
-  uniform float uTime;
-  uniform float uCycle;
-  uniform float uMorph;
-  uniform float uLag;
-  uniform float uAudio;
-  uniform float uBass;
-  uniform float uMid;
-  uniform float uTreble;
-  uniform float uBeatT;
-  uniform float uBeatS;
-  uniform float uYaw;
-  uniform float uHue;
-  uniform float uReveal;
-  uniform float uBright;
-  uniform float uAccuracy;
-  uniform float uSpread;
-  uniform float uPxScale;
-  uniform float uSpec[${SPEC_BINS}];
-  uniform vec3 uSpecShift[${SPEC_BINS}];
+    const u=(x+.5)/TEX_SIZE;
+    const v=(y+.5)/TEX_SIZE;
 
-  varying float vAlpha;
-  varying float vHead;
-  varying float vAngle;
-  varying float vShimmer;
-  varying vec3 vColor;
+    for(let k=0;k<TRAIL_PARTS;k++) {
 
-  const float PI = 3.14159265;
-
-  vec3 hsv2rgb(vec3 c) {
-    vec4 K = vec4(1.0, 2.0/3.0, 1.0/3.0, 3.0);
-    vec3 p = abs(fract(c.xxx + K.xyz) * 6.0 - K.www);
-    return c.z * mix(K.xxx, clamp(p - K.xxx, 0.0, 1.0), c.y);
-  }
-
-  vec3 rotY(vec3 p, float a) {
-    float c = cos(a), s = sin(a);
-    return vec3(c*p.x + s*p.z, p.y, -s*p.x + c*p.z);
-  }
-
-  // Free-flowing, unanchored flock center wandering widely in 3D space
-  vec3 flockCenter(float t) {
-    return vec3(
-      sin(t * 0.19) * 9.5 + sin(t * 0.43 + 1.2) * 3.8 + cos(t * 0.11) * 4.5,
-      sin(t * 0.27 + 0.7) * 5.2 + cos(t * 0.17) * 2.6,
-      cos(t * 0.16) * 8.5 + sin(t * 0.31 + 2.4) * 3.2
-    );
-  }
-
-  float formAmount(float ct) {
-    if (ct < 0.0) return 0.0;
-    float s = sin(clamp(ct / ${CYCLE_LEN.toFixed(1)}, 0.0, 1.0) * PI);
-    return mix(0.28, 1.0, smoothstep(0.0, 1.0, s));
-  }
-
-  vec3 evalPosition(float t, float ct, vec3 s, float s4, float grp, vec3 tgtA, vec3 tgtB) {
-    float theta = 6.2831853 * s.x;
-    float cp = 2.0*s.y - 1.0;
-    float sp = sqrt(1.0 - cp*cp);
-    float r = pow(s.z, .32);
-    vec3 dir = vec3(sp*cos(theta), cp, sp*sin(theta));
-    vec3 b = dir * r * vec3(4.2, 2.6, 3.2) * uSpread;
-
-    // Group lookup & EQ-triggered random directional/space shift
-    float groupF = grp * float(${SPEC_BINS - 1});
-    int g0 = int(floor(groupF));
-    int g1 = min(g0 + 1, ${SPEC_BINS - 1});
-    float gFrac = fract(groupF);
-    float grpLvl = mix(uSpec[g0], uSpec[g1], gFrac);
-    vec3 grpShift = mix(uSpecShift[g0], uSpecShift[g1], gFrac);
-
-    float bassW   = 1.0 - smoothstep(0.0, 0.4, grp);
-    float midW    = clamp(1.0 - abs(grp - 0.5) * 3.0, 0.0, 1.0);
-    float trebleW = smoothstep(0.6, 1.0, grp);
-
-    float localPulse = grpLvl * 0.85 + bassW * uBass * 0.95 + midW * uMid * 0.65 + trebleW * uTreble * 0.75;
-
-    // Moving localized pocket
-    vec3 pocketCenter = vec3(
-      sin(t * 0.42 + grp * 6.28318) * 6.5,
-      cos(t * 0.35 + grp * 4.1) * 3.5,
-      sin(t * 0.28 + grp * 5.2) * 4.5
-    );
-    float distToPocket = length(b - pocketCenter);
-    float localMask = exp(-(distToPocket * distToPocket) / 28.0);
-
-    // Apply random EQ directional shift to this particle group
-    b += grpShift * (0.9 + localMask * 1.4);
-
-    vec3 groupDir = normalize(vec3(
-      sin(grp * 12.566 + s4 * 6.283),
-      cos(grp * 9.424 + s.y * 6.283),
-      sin(grp * 15.708 + s.z * 6.283)
-    ));
-    b += groupDir * localPulse * localMask * 5.2;
-    b += dir * grpLvl * 2.6;
-
-    // Scale-free traveling phase wave
-    float tt = t * .52;
-    float wavePhase = dot(b, normalize(vec3(.75, .28, .6))) - t * 3.1;
-    float sheetFold = sin(wavePhase * 0.35) * 2.2;
-    b.y += sheetFold + sin(b.x * .21 + tt) * 1.3;
-    b.z += cos(b.x * .19 - tt * .75) * 1.5;
-
-    vec3 wd = normalize(vec3(.8,.3,.5));
-    float ph = dot(b, wd) - t*2.9;
-    float band = mod(ph, 18.0) - 9.0;
-    float front = exp(-band*band * .26);
-    b.y += front * (1.4 + uMid * midW * 2.8);
-    b.xz += vec2(wd.z, -wd.x) * front * (1.2 + grpLvl * 2.4);
-
-    float grow = smoothstep(0.0, 1.0, uReveal);
-    b *= .15 + .85 * grow;
-
-    float bt = t - uBeatT;
-    if (bt > 0.0 && bt < 2.5) {
-      float rad = bt * 18.0;
-      float d = length(b);
-      float shock = exp(-pow(d - rad, 2.0) * .16) * exp(-bt * 1.6) * uBeatS;
-      b += normalize(b + vec3(1e-4)) * shock * (2.5 + bassW * 3.8);
-    }
-
-    float sw = .6 + s4 * 1.4;
-    b += vec3(
-      sin(t * sw * 3.2 + s4 * 40.0),
-      cos(t * sw * 2.7 + s4 * 23.0),
-      sin(t * sw * 2.3 + s4 * 11.0)
-    ) * (.4 + uTreble * trebleW * 1.8);
-
-    vec3 center = flockCenter(t);
-    vec3 flockPos = center + b;
-
-    // Smooth staggered morph between current and next silhouette
-    float m = smoothstep(0.0, 1.0, clamp(uMorph * 1.35 - s4 * 0.35, 0.0, 1.0));
-    vec3 morphTarget = mix(tgtA, tgtB, m);
-    vec3 tgt = rotY(morphTarget, uYaw);
-
-    // 10% High-Accuracy Core vs 90% Loose Murmuration
-    float lockSeed = fract(sin(s4 * 91.7 + s.y * 37.1) * 43758.5453);
-    float isCore = 1.0 - step(0.10, lockSeed);
-    float midLock = 1.0 - smoothstep(uAccuracy - .15, uAccuracy + .15, lockSeed);
-
-    float F = formAmount(ct);
-    float f = smoothstep(0.0, 1.0, F * 1.25 - s4 * .25);
-    float pull = mix(f * mix(.28, .78, midLock), mix(.82, .97, F), isCore);
-
-    float tgtPocketDist = length(tgt - pocketCenter * 0.45);
-    float tgtLocalMask = exp(-(tgtPocketDist * tgtPocketDist) / 14.0);
-    float loosen = mix(1.0, 0.16, isCore);
-
-    vec3 flow = vec3(
-      sin(tgt.y*.55 + t*.9 + s.x*6.0),
-      sin(tgt.z*.8 + tgt.x*.3 + t*.75 + s.y*6.0),
-      sin(tgt.x*.5 + t*.85 + s.z*6.0)
-    ) * (.32 + grpLvl * tgtLocalMask * 1.8) * loosen;
-
-    float orbitR = (.25 + s4 * .85) * loosen;
-    float orbitS = .55 + s.x * 1.1;
-    vec3 orbit = vec3(
-      cos(t * orbitS * 2.0 + s.y * 30.0),
-      sin(t * orbitS * 1.7 + s.z * 30.0),
-      cos(t * orbitS * 1.4 + s.x * 30.0)
-    ) * orbitR * (1.0 + uTreble * trebleW * 1.5);
-
-    tgt += flow + orbit + grpShift * (0.28 * loosen);
-
-    if (bt > 0.0 && bt < 2.2) {
-      float radT = bt * 9.0;
-      float dT = length(tgt);
-      float shockT = exp(-pow(dT - radT, 2.0) * .45) * exp(-bt * 1.9) * uBeatS;
-      tgt += groupDir * shockT * tgtLocalMask * (1.4 + bassW * 2.2) * loosen;
-    }
-
-    vec3 target = center * 0.85 + tgt;
-    vec3 pos = mix(flockPos, target, pull);
-
-    pos += vec3(sin(s.x*20.0), cos(s.y*20.0), sin(s.z*20.0)) * sin(m*PI) * (2.4 * loosen);
-    return pos;
-  }
-
-  void main() {
-    float k = aMisc.y;
-    float lag = k * uLag;
-    float t = uTime - lag;
-    float ct = uCycle - lag;
-
-    vec3 s = position;
-    float s4 = aMisc.x;
-
-    vec3 pos = evalPosition(t, ct, s, s4, aGroup, aTarget, aTargetNext);
-    vec3 prevPos = evalPosition(t - 0.025, ct - 0.025, s, s4, aGroup, aTarget, aTargetNext);
-    vec3 vel = pos - prevPos;
-
-    vec4 mvPos = modelViewMatrix * vec4(pos, 1.0);
-    vec4 mvPrev = modelViewMatrix * vec4(prevPos, 1.0);
-    vec2 screenDir = mvPos.xy - mvPrev.xy;
-
-    vAngle = atan(screenDir.y, screenDir.x);
-
-    vec3 viewDir = normalize(-mvPos.xyz);
-    vec3 velView = normalize(mvPos.xyz - mvPrev.xyz + vec3(1e-5));
-    float broadside = 1.0 - abs(dot(viewDir, velView));
-    vShimmer = 0.55 + 0.45 * broadside;
-
-    float groupF = aGroup * float(${SPEC_BINS - 1});
-    int g0 = int(floor(groupF));
-    int g1 = min(g0 + 1, ${SPEC_BINS - 1});
-    float grpLvl = mix(uSpec[g0], uSpec[g1], fract(groupF));
-
-    float size = .085 + s4 * .065;
-    size *= (k < .5) ? 1.3 : (1.0 - k * .14);
-    size *= 1.0 + grpLvl * .65 + length(vel) * 1.1;
-    gl_PointSize = clamp(size * uPxScale / max(-mvPos.z, 0.1), 1.5, 42.0);
-
-    float hue = fract(uHue + aGroup*.14 + s4*.08 + k*.04 + uTime*.022 + grpLvl*.16);
-    float head = (k < .5) ? 1.0 : 0.0;
-    vec3 color = hsv2rgb(vec3(hue, .78 - head*.22, 1.0));
-
-    vColor = color * (1.0 + grpLvl * .8);
-    vHead = head;
-    vAlpha = (1.0 - k * .22) * (.72 + grpLvl * .45) * vShimmer * uBright * smoothstep(0.0, .35, uReveal);
-
-    gl_Position = projectionMatrix * mvPos;
-  }
-`;
-
-const fragmentShader = `
-  varying float vAlpha;
-  varying float vHead;
-  varying float vAngle;
-  varying float vShimmer;
-  varying vec3 vColor;
-
-  void main() {
-    vec2 p = gl_PointCoord - vec2(.5);
-
-    float ca = cos(-vAngle), sa = sin(-vAngle);
-    vec2 r = vec2(ca * p.x - sa * p.y, sa * p.x + ca * p.y);
-
-    r.x *= 0.48;
-    r.y *= 1.45;
-    float d = length(r);
-
-    float core = 1.0 - smoothstep(.02, .19, d);
-    float glow = 1.0 - smoothstep(.08, .48, d);
-
-    float alpha = (core * .48 + glow * .20) * vAlpha;
-    if (alpha < .008) discard;
-
-    vec3 color = vColor * (1.0 + glow * .55 + vHead * .45) * vShimmer;
-    gl_FragColor = vec4(color, alpha);
-  }
-`;
-
-let targetArray, targetNextArray;
-
-function fillShapeBuffer(buffer, shape) {
-  const pool = shape.pool;
-  const count = pool.pts.length / 3;
-  const edgeCount = pool.edge.length;
-
-  for (let b=0;b<BIRDS;b++) {
-    let idx;
-    if (edgeCount && Math.random() < EDGE_SHARE) {
-      idx = pool.edge[(Math.random()*edgeCount) | 0];
-    } else {
-      idx = (Math.random()*count) | 0;
-    }
-
-    const x = pool.pts[idx*3] + (Math.random()-.5)*pool.cell;
-    const y = pool.pts[idx*3+1] + (Math.random()-.5)*pool.cell;
-    const depth = pool.pts[idx*3+2];
-    const z = (Math.random()*2 - 1) * (.18 + SILHOUETTE_DEPTH * Math.sqrt(depth));
-
-    for (let k=0;k<TRAIL_STEPS;k++) {
-      const v = (b*TRAIL_STEPS + k) * 3;
-      buffer[v] = x;
-      buffer[v+1] = y;
-      buffer[v+2] = z;
-    }
-  }
-}
-
-function createFlock() {
-  const total = BIRDS * TRAIL_STEPS;
-
-  const seeds = new Float32Array(total*3);
-  const misc = new Float32Array(total*2);
-  const groups = new Float32Array(total);
-  targetArray = new Float32Array(total*3);
-  targetNextArray = new Float32Array(total*3);
-
-  for (let b=0;b<BIRDS;b++) {
-    const s0 = Math.random(), s1 = Math.random(), s2 = Math.random(), s3 = Math.random();
-    const grp = ((b % SPEC_BINS) + Math.random()*0.15) / SPEC_BINS;
-
-    for (let k=0;k<TRAIL_STEPS;k++) {
-      const v = b*TRAIL_STEPS + k;
-      seeds[v*3] = s0;
-      seeds[v*3+1] = s1;
-      seeds[v*3+2] = s2;
-      misc[v*2] = s3;
-      misc[v*2+1] = k;
-      groups[v] = Math.min(0.9999, grp);
+      positions.push(0,0,0);
+      uvs.push(u,v);
+      trails.push(k);
     }
   }
 
-  flockGeometry = new THREE.BufferGeometry();
-  flockGeometry.setAttribute("position", new THREE.BufferAttribute(seeds,3));
-  flockGeometry.setAttribute("aMisc", new THREE.BufferAttribute(misc,2));
-  flockGeometry.setAttribute("aGroup", new THREE.BufferAttribute(groups,1));
-  flockGeometry.setAttribute("aTarget", new THREE.BufferAttribute(targetArray,3));
-  flockGeometry.setAttribute("aTargetNext", new THREE.BufferAttribute(targetNextArray,3));
+  geometry=new THREE.BufferGeometry();
 
-  flockMaterial = new THREE.ShaderMaterial({
-    uniforms,
+  geometry.setAttribute(
+    "position",
+    new THREE.Float32BufferAttribute(positions,3)
+  );
+
+  geometry.setAttribute(
+    "aUV",
+    new THREE.Float32BufferAttribute(uvs,2)
+  );
+
+  geometry.setAttribute(
+    "aTrail",
+    new THREE.Float32BufferAttribute(trails,1)
+  );
+
+  geometry.setDrawRange(0,count*TRAIL_PARTS);
+
+  material=new THREE.ShaderMaterial({
+    uniforms:{
+      uPosition:{value:null},
+      uVelocity:{value:null},
+      uPixelRatio:{value:renderer.getPixelRatio()},
+      uTime:{value:0},
+      uColor:{value:colorCurrent},
+      uBrightness:{value:.85}
+    },
     vertexShader,
     fragmentShader,
     transparent:true,
@@ -1239,272 +1024,349 @@ function createFlock() {
     blending:THREE.AdditiveBlending
   });
 
-  flock = new THREE.Points(flockGeometry,flockMaterial);
-  flock.frustumCulled = false;
+  flock=new THREE.Points(geometry,material);
+
+  flock.frustumCulled=false;
+
   scene.add(flock);
-
-  const first = shapes[0];
-  const second = shapes[1 % shapes.length];
-  fillShapeBuffer(targetArray, first);
-  fillShapeBuffer(targetNextArray, second);
-  flockGeometry.attributes.aTarget.needsUpdate = true;
-  flockGeometry.attributes.aTargetNext.needsUpdate = true;
-  hueNow = hueTarget = first.hue;
 }
 
-function advanceMorphShape() {
-  targetArray.set(targetNextArray);
-  flockGeometry.attributes.aTarget.needsUpdate = true;
+function updateTarget(index) {
 
-  imageIndex++;
-  const nextShape = shapes[(imageIndex + 1) % shapes.length];
-  fillShapeBuffer(targetNextArray, nextShape);
-  flockGeometry.attributes.aTargetNext.needsUpdate = true;
-  hueTarget = shapes[imageIndex % shapes.length].hue;
+  if(targetTexture) targetTexture.dispose();
+
+  const shape=shapes[index];
+
+  targetTexture=createTargetTexture(shape);
+
+  velocityVariable.material.uniforms.uTarget.value=
+    targetTexture;
+
+  colorTarget.copy(shape.color);
 }
 
-/* -------------------------------------------------------
-   UPDATE
-------------------------------------------------------- */
+/* ================================================
+   FOUR-STAGE FORMATION
+================================================ */
 
-function hueStep(current,target,rate) {
-  const d = ((target - current + 1.5) % 1) - .5;
-  return ((current + d*rate) % 1 + 1) % 1;
-}
+function updateFormation(dt) {
 
-function detectBeat(playing) {
-  if (!playing) return;
+  cycleTime+=dt;
 
-  const kick = bands[1] + bands[0]*.65;
-  const rise = kick - bassAverage;
-  const avgRate = initFrames < 60 ? .09 : .03;
-  bassAverage += (kick - bassAverage) * avgRate;
+  if(cycleTime>=CYCLE) {
 
-  const threshold = initFrames < 60 ? .06 : .09;
-  if (rise > threshold && flockTime - lastBeat > .26) {
-    lastBeat = flockTime;
-    uniforms.uBeatT.value = flockTime;
-    uniforms.uBeatS.value = Math.min(1.2, rise*3.2 + .35);
+    cycleTime-=CYCLE;
+
+    currentShape=(currentShape+1)%shapes.length;
+
+    updateTarget(currentShape);
   }
+
+  /*
+    Phase 0: free flight
+    Phase 1: gather
+    Phase 2: hold
+    Phase 3: release
+  */
+
+  if(cycleTime<FREE_END) {
+
+    phase=0;
+
+  } else if(cycleTime<GATHER_END) {
+
+    phase=.22+
+      ((cycleTime-FREE_END)/(GATHER_END-FREE_END))*.28;
+
+  } else if(cycleTime<HOLD_END) {
+
+    phase=.50;
+
+  } else {
+
+    phase=.50+
+      ((cycleTime-HOLD_END)/(CYCLE-HOLD_END))*.50;
+  }
+
+  velocityVariable.material.uniforms.uPhase.value=
+    phase;
 }
 
-function updateCamera(dt,time) {
-  const energy = bands.reduce((sum,value)=>sum+value,0)/6;
+/* ================================================
+   CAMERA SPRING
+================================================ */
 
-  orbitSpeed = .20 + energy*.48;
-  orbitAngle += dt * orbitSpeed;
+function updateCamera(dt) {
 
-  flockCenter(flockTime, LOOK_AT);
-  SMOOTH_LOOK.lerp(LOOK_AT, Math.min(1, dt * 1.4));
+  const desiredSpeed=.065+smoothEnergy*.10;
 
-  const elevation = .18 + Math.sin(time*.17)*.22;
-  const dist = camDist - energy*1.1;
+  orbitSpeed+=(desiredSpeed-orbitSpeed)*
+    Math.min(1,dt*.7);
 
-  camera.position.set(
-    SMOOTH_LOOK.x + Math.sin(orbitAngle) * Math.cos(elevation) * dist,
-    SMOOTH_LOOK.y + Math.sin(elevation) * dist,
-    SMOOTH_LOOK.z + Math.cos(orbitAngle) * Math.cos(elevation) * dist
+  orbitAngle+=orbitSpeed*dt;
+
+  const desiredDistance=cameraDistance-
+    smoothEnergy*.35;
+
+  const radius=cameraDistance+
+    (desiredDistance-cameraDistance)*.08;
+
+  const elevation=.13+
+    Math.sin(simulationTime*.10)*.08;
+
+  const desiredPosition=new THREE.Vector3(
+    Math.sin(orbitAngle)*Math.cos(elevation)*radius,
+    Math.sin(elevation)*radius,
+    Math.cos(orbitAngle)*Math.cos(elevation)*radius
   );
 
-  camera.lookAt(SMOOTH_LOOK);
+  cameraPosition.lerp(
+    desiredPosition,
+    Math.min(1,dt*.65)
+  );
+
+  camera.position.copy(cameraPosition);
+
+  cameraTarget.lerp(
+    new THREE.Vector3(0,0,0),
+    Math.min(1,dt*.3)
+  );
+
+  camera.lookAt(cameraTarget);
 }
 
-function animate() {
+/* ================================================
+   ANIMATION
+================================================ */
+
+let lastTime=0;
+let animationStarted=false;
+
+function animate(now) {
+
   requestAnimationFrame(animate);
 
-  if (!renderer || !scene) return;
+  if(!animationStarted) return;
 
-  const dt = Math.min(.08, clock.getDelta());
-  const time = clock.elapsedTime;
+  const dt=Math.min(
+    .05,
+    lastTime?(now-lastTime)/1000:.016
+  );
 
-  const playing = !player.paused && !player.ended;
-  const running = playing || !hasPlayed;
+  lastTime=now;
 
-  if (playing) initFrames++;
+  const playing=!player.paused&&!player.ended;
 
-  reveal = Math.min(1, reveal + dt*.6);
+  if(playing) {
 
-  updateAudioBands(dt);
+    simulationTime+=dt;
 
-  const energy = bands.reduce((sum,value)=>sum+value,0)/6;
+    updateAudio(dt);
+    updateFormation(dt);
 
-  if (running) flockTime += dt * (.8 + energy*.9);
+  } else {
 
-  if (playing) {
-    cycleTime += dt;
-
-    if (!yawSet && cycleTime >= 4.0) {
-      uniforms.uYaw.value = orbitAngle + orbitSpeed*3.5;
-      yawSet = true;
-    }
-
-    if (cycleTime >= CYCLE_LEN) {
-      cycleTime -= CYCLE_LEN;
-      advanceMorphShape();
-      yawSet = false;
-    }
+    // Slowly decay motion when paused
+    smoothEnergy*=.995;
   }
 
-  uniforms.uMorph.value = cycleTime / CYCLE_LEN;
+  const vm=velocityVariable.material.uniforms;
 
-  detectBeat(playing);
+  vm.uTime.value=simulationTime;
+  vm.uAudio.value=smoothEnergy;
+  vm.uBass.value=smoothBands[1];
+  vm.uMid.value=smoothBands[3];
+  vm.uTreble.value=smoothBands[5];
 
-  hueNow = hueStep(hueNow, hueTarget, Math.min(1, dt*.45));
+  positionVariable.material.uniforms.uTime.value=
+    simulationTime;
 
-  uniforms.uTime.value = flockTime;
-  uniforms.uCycle.value = cycleTime;
-  uniforms.uAudio.value = energy;
-  uniforms.uBass.value = bands[1];
-  uniforms.uMid.value = bands[3];
-  uniforms.uTreble.value = bands[5];
-  uniforms.uHue.value = hueNow;
-  uniforms.uReveal.value = reveal;
+  // Persistent GPU position/velocity update
+  gpu.compute();
 
-  updateCamera(dt,time);
+  const positionTexture=
+    gpu.getCurrentRenderTarget(positionVariable).texture;
+
+  const velocityTexture=
+    gpu.getCurrentRenderTarget(velocityVariable).texture;
+
+  material.uniforms.uPosition.value=positionTexture;
+  material.uniforms.uVelocity.value=velocityTexture;
+
+  colorCurrent.lerp(
+    colorTarget,
+    Math.min(1,dt*.65)
+  );
+
+  material.uniforms.uTime.value=simulationTime;
+  material.uniforms.uBrightness.value=
+    .78+smoothEnergy*.12;
+
+  updateCamera(dt);
 
   renderer.render(scene,camera);
 }
 
-/* -------------------------------------------------------
-   PLAYBACK / TAP CONTROLS
-------------------------------------------------------- */
+/* ================================================
+   RESIZE
+================================================ */
 
-let lastTap = 0;
+function resize() {
 
-app.addEventListener("pointerup", async () => {
-  const now = performance.now();
+  if(!renderer) return;
 
-  if (player.paused) {
+  camera.aspect=
+    window.innerWidth/window.innerHeight;
+
+  camera.updateProjectionMatrix();
+
+  renderer.setPixelRatio(
+    Math.min(window.devicePixelRatio,mobile?1.25:1.5)
+  );
+
+  renderer.setSize(
+    window.innerWidth,
+    window.innerHeight
+  );
+
+  material.uniforms.uPixelRatio.value=
+    renderer.getPixelRatio();
+}
+
+/* ================================================
+   TOUCH CONTROLS
+================================================ */
+
+let lastTap=0;
+
+app.addEventListener("pointerup",async()=>{
+
+  const now=performance.now();
+
+  if(player.paused) {
+
     try {
       await initializeAudio();
       await player.play();
-    } catch (error) {
-      console.warn(error);
+    } catch(e) {
+      console.warn(e);
     }
-    lastTap = 0;
+
+    lastTap=0;
     return;
   }
 
-  if (now - lastTap < 350) {
+  if(now-lastTap<350) {
+
     player.pause();
-    lastTap = 0;
+    lastTap=0;
+
   } else {
-    lastTap = now;
+
+    lastTap=now;
   }
 });
 
-app.addEventListener("contextmenu", event => event.preventDefault());
-
-player.addEventListener("play", () => {
-  hasPlayed = true;
-  initFrames = 0;
-  bassAverage = 0;
-  lastBeat = flockTime - 1.0;
+app.addEventListener("contextmenu",e=>{
+  e.preventDefault();
 });
 
-/* -------------------------------------------------------
-   FULL SCREEN / WAKE LOCK
-------------------------------------------------------- */
+/* ================================================
+   FULLSCREEN / WAKE LOCK
+================================================ */
 
-function enterFullscreen() {
-  const el = document.documentElement;
-  const request = el.requestFullscreen || el.webkitRequestFullscreen;
+let wakeLock=null;
 
-  if (request) {
-    try {
-      const result = request.call(el, {navigationUI:"hide"});
-      if (result && result.catch) result.catch(() => {});
-    } catch (error) { /* ignore */ }
-  }
-}
+async function keepAwake() {
 
-let wakeLock = null;
-let started = false;
-
-async function keepScreenAwake() {
   try {
-    if (navigator.wakeLock) wakeLock = await navigator.wakeLock.request("screen");
-  } catch (error) { /* ignore */ }
+
+    if("wakeLock" in navigator)
+      wakeLock=await navigator.wakeLock.request("screen");
+
+  } catch(e) {}
 }
 
-document.addEventListener("visibilitychange", () => {
-  if (document.visibilityState === "visible" && started) keepScreenAwake();
+document.addEventListener("visibilitychange",()=>{
+  if(document.visibilityState==="visible")
+    keepAwake();
 });
 
-/* -------------------------------------------------------
-   LAUNCH
-------------------------------------------------------- */
+async function fullscreen() {
 
-async function unlockAudio() {
   try {
+
+    if(document.documentElement.requestFullscreen)
+      await document.documentElement.requestFullscreen();
+
+  } catch(e) {}
+}
+
+/* ================================================
+   INITIALIZATION
+================================================ */
+
+launch.addEventListener("click",async()=>{
+
+  if(!audioFile||!imageFiles.length) return;
+
+  launch.disabled=true;
+  launch.textContent="INITIALIZING...";
+
+  try {
+
+    await fullscreen();
+    await keepAwake();
+
     await initializeAudio();
 
-    player.src = URL.createObjectURL(audioFile);
-    player.muted = true;
-    await player.play();
-    player.pause();
-    player.currentTime = 0;
-    player.muted = false;
-    hasPlayed = false;
-  } catch (error) {
-    player.muted = false;
-    hasPlayed = false;
-    console.warn("Audio unlock failed", error);
-  }
-}
+    player.src=URL.createObjectURL(audioFile);
+    player.load();
 
-launchButton.addEventListener("click",async () => {
-  if (!audioFile || !imageFiles.length) return;
+    await prepareImages();
 
-  launchButton.disabled = true;
-  launchButton.textContent = "PREPARING SILHOUETTES...";
+    currentShape=0;
+    colorCurrent.copy(shapes[0].color);
+    colorTarget.copy(shapes[0].color);
 
-  enterFullscreen();
-  keepScreenAwake();
+    updateTarget(0);
 
-  try {
-    await unlockAudio();
-    await prepareSilhouettes();
-
-    document.getElementById("setup").style.display = "none";
-    app.style.display = "block";
-
-    flockTime = 0;
-    cycleTime = 0;
-    reveal = 0;
-    imageIndex = 0;
-    yawSet = false;
-    initFrames = 0;
-    bassAverage = 0;
-    lastBeat = -10;
-    started = true;
+    setup.style.display="none";
+    app.style.display="block";
 
     initScene();
-    animate();
 
-    setTimeout(async () => {
+    animationStarted=true;
+    lastTime=0;
+
+    requestAnimationFrame(animate);
+
+    setTimeout(async()=>{
+
       try {
         await initializeAudio();
         await player.play();
-      } catch (error) {
-        console.warn(error);
+      } catch(e) {
+        console.warn("Playback requires another tap.",e);
       }
-    }, START_DELAY_MS);
 
-  } catch (error) {
+    },START_DELAY);
+
+  } catch(error) {
+
     console.error(error);
-    assetStatus.textContent =
-      "Could not initialize the visualizer. Check browser audio and file permissions.";
 
-    document.getElementById("setup").style.display = "flex";
-    app.style.display = "none";
+    status.textContent=
+      "Initialization failed: "+error.message;
 
-    launchButton.disabled = false;
-    launchButton.textContent = "INITIALIZE VISUALIZER";
+    launch.disabled=false;
+    launch.textContent="INITIALIZE VISUALIZER";
+
+    setup.style.display="flex";
+    app.style.display="none";
   }
 });
 
-})();
 </script>
 </body>
 </html>
