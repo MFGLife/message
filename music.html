@@ -7,7 +7,7 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="theme-color" content="#000000">
-<title>Audio Orbit | W1</title>
+<title>Audio Orbit | Murmuration</title>
 
 <style>
 :root {
@@ -153,10 +153,10 @@ h1 {
 <div id="setup">
   <div class="setup-card">
     <div class="brand">W1 / AUDIO ORBIT</div>
-    <h1>LIGHT FREQUENCY</h1>
+    <h1>MURMURATION</h1>
     <div class="intro">
-      Every image becomes a silhouette that the equalizer draws in light.<br>
-      The camera orbits the drawing while the music plays.
+      A living flock of light that moves with the music.<br>
+      Now and then the flock gathers into the silhouette of one of your images.
     </div>
 
     <div class="asset">
@@ -167,7 +167,7 @@ h1 {
 
     <div class="asset">
       <strong>02 / SELECT IMAGE FOLDER</strong>
-      <p>Choose a folder of images. Each subject is cut out and drawn as a silhouette.</p>
+      <p>Choose a folder of images. Each subject is cut out and the flock forms its shape.</p>
       <input id="imageFolder" type="file" accept="image/*" webkitdirectory multiple>
     </div>
 
@@ -196,16 +196,22 @@ h1 {
    SETTINGS
 ------------------------------------------------------- */
 
-const START_DELAY_MS = 2500;      // idle ring orbiting before the music starts
-const DRAW_TIME = 2.0;            // seconds to draw a silhouette
-const TRAIL_TIME = 7.0;           // seconds for the trail to fade
-const TOTAL_CYCLE = DRAW_TIME + TRAIL_TIME;
+const START_DELAY_MS = 2500;   // flock drifts alone before the music starts
+const BIRDS = 14000;           // birds in the flock
+const TRAIL_STEPS = 5;         // glowing trail points behind each bird
+const TRAIL_LAG = .08;         // seconds between trail points
 
-const WORK_SIZE = 144;            // working resolution for silhouette extraction
-const OUTER_POINTS = 2000;        // points along the outer outline (per depth layer)
-const SILHOUETTE_SIZE = 8.5;      // world units, largest side of the silhouette
-const RING_RADIUS = 5.8;          // equalizer cylinder radius
-const BAR_COUNT = 96;
+const CYCLE_LEN = 16;          // seconds per murmuration cycle
+                               //  0-7s free flight, 7-9.5s gather,
+                               //  9.5-12.5s hold the silhouette,
+                               //  12.5-15s release, 15-16s free flight
+
+const SILHOUETTE_SIZE = 8.5;   // world units, largest side of the formed shape
+const SILHOUETTE_DEPTH = 1.6;  // thickness of the formed shape
+const EDGE_SHARE = .35;        // share of birds assigned to the silhouette edge
+const BRIGHTNESS = .8;         // lower if the flock looks too white, raise if dim
+
+const WORK_SIZE = 128;         // working resolution for silhouette extraction
 const FOV = 48;
 
 /* -------------------------------------------------------
@@ -260,6 +266,7 @@ let analyser;
 let audioSource;
 let frequencyData;
 let audioReady = false;
+let hasPlayed = false;
 
 const bands = [0,0,0,0,0,0];
 const bandRanges = [
@@ -271,8 +278,9 @@ const bandRanges = [
   [6000,20000]
 ];
 
-const barLevels = new Float32Array(BAR_COUNT);
-let barBins = [];
+const SPEC_BINS = 16;
+const spec = new Float32Array(SPEC_BINS);
+let specRanges = [];
 
 function binRange(minHz, maxHz) {
   const nyquist = audioContext.sampleRate / 2;
@@ -290,22 +298,21 @@ function averageBins(start,end) {
   return (sum / (end-start+1)) / 255;
 }
 
-function buildBarBins() {
-  barBins = [];
-  const half = BAR_COUNT / 2;
+function buildSpecRanges() {
+  specRanges = [];
   const lo = 40, hi = 12000;
 
-  for (let k=0;k<half;k++) {
-    const f0 = lo * Math.pow(hi/lo, k/half);
-    const f1 = lo * Math.pow(hi/lo, (k+1)/half);
-    barBins.push(binRange(f0,f1));
+  for (let k=0;k<SPEC_BINS;k++) {
+    const f0 = lo * Math.pow(hi/lo, k/SPEC_BINS);
+    const f1 = lo * Math.pow(hi/lo, (k+1)/SPEC_BINS);
+    specRanges.push(binRange(f0,f1));
   }
 }
 
 function updateAudioBands() {
   if (!analyser) {
     for (let i=0;i<6;i++) bands[i] *= .92;
-    for (let i=0;i<BAR_COUNT;i++) barLevels[i] *= .9;
+    for (let i=0;i<SPEC_BINS;i++) spec[i] *= .9;
     return;
   }
 
@@ -316,18 +323,14 @@ function updateAudioBands() {
     bands[i] += (averageBins(start,end) - bands[i]) * .25;
   }
 
-  // Log-spaced spectrum, mirrored around the ring.
-  const half = BAR_COUNT / 2;
-  for (let i=0;i<BAR_COUNT;i++) {
-    const k = i < half ? i : (BAR_COUNT - 1 - i);
-    const [start,end] = barBins[k];
-
-    // Slight tilt so highs are as visible as lows.
-    let value = averageBins(start,end) * (1 + (k/half)*.9);
+  // 16 log-spaced bins: each section of the flock swells with its own frequencies.
+  for (let k=0;k<SPEC_BINS;k++) {
+    const [start,end] = specRanges[k];
+    let value = averageBins(start,end) * (1 + (k/SPEC_BINS)*.9);
     value = Math.min(1,value);
 
-    const speed = value > barLevels[i] ? .45 : .14;
-    barLevels[i] += (value - barLevels[i]) * speed;
+    const speed = value > spec[k] ? .5 : .14;
+    spec[k] += (value - spec[k]) * speed;
   }
 }
 
@@ -348,7 +351,7 @@ async function initializeAudio() {
   audioSource.connect(analyser);
   analyser.connect(audioContext.destination);
 
-  buildBarBins();
+  buildSpecRanges();
   audioReady = true;
 
   if (audioContext.state === "suspended") await audioContext.resume();
@@ -357,13 +360,11 @@ async function initializeAudio() {
 /* -------------------------------------------------------
    SILHOUETTE EXTRACTION
 
-   1. Downscale the image.
-   2. Separate subject from background (alpha, or distance
-      from the border color, with a luminance fallback).
-   3. Clean the mask and keep the largest shape.
-   4. Trace the outer boundary and nested inner contours
-      (from a distance transform) as ordered paths.
-   5. Resample + smooth so the paths can be drawn as light.
+   For each image the subject is separated from the background
+   (alpha, or distance from the border color, with a luminance
+   fallback), cleaned up, and kept as a pool of filled pixels.
+   The flock samples this pool to decide where each bird goes
+   when it gathers into the shape.
 ------------------------------------------------------- */
 
 const FALLBACK_COLOR = {r:210,g:175,b:100};
@@ -601,119 +602,6 @@ function distanceTransform(mask,w,h) {
   return d;
 }
 
-function traceBoundary(mask,w,h) {
-  let sx = -1, sy = -1;
-
-  search:
-  for (let y=0;y<h;y++) {
-    for (let x=0;x<w;x++) {
-      if (mask[y*w+x]) { sx = x; sy = y; break search; }
-    }
-  }
-
-  if (sx < 0) return [];
-
-  const isFg = (x,y) => x>=0 && y>=0 && x<w && y<h && mask[y*w+x] === 1;
-
-  const pts = [[sx,sy]];
-  let px = sx, py = sy;
-  let bx = sx-1, by = sy;
-  let guard = 0;
-
-  while (guard++ < w*h*4) {
-    let bi = 0;
-    for (let i=0;i<8;i++) {
-      if (px+DIRS[i][0] === bx && py+DIRS[i][1] === by) { bi = i; break; }
-    }
-
-    let found = false;
-
-    for (let k=1;k<=8;k++) {
-      const idx = (bi+k) % 8;
-      const nx = px + DIRS[idx][0];
-      const ny = py + DIRS[idx][1];
-
-      if (isFg(nx,ny)) {
-        const prev = (idx+7) % 8;
-        bx = px + DIRS[prev][0];
-        by = py + DIRS[prev][1];
-        px = nx;
-        py = ny;
-        found = true;
-        break;
-      }
-    }
-
-    if (!found) break;
-    if (px === sx && py === sy) break;
-    pts.push([px,py]);
-  }
-
-  return pts;
-}
-
-function loopLength(pts) {
-  let len = 0;
-  for (let i=0;i<pts.length;i++) {
-    const a = pts[i], b = pts[(i+1) % pts.length];
-    len += Math.hypot(b[0]-a[0], b[1]-a[1]);
-  }
-  return len;
-}
-
-function resampleLoop(pts,count) {
-  const total = loopLength(pts);
-  if (!total || pts.length < 2) return pts.slice();
-
-  const step = total / count;
-  const out = [];
-
-  let seg = 0;
-  let segStart = 0;
-
-  for (let k=0;k<count;k++) {
-    const target = k * step;
-
-    while (seg < pts.length) {
-      const a = pts[seg], b = pts[(seg+1) % pts.length];
-      const segLen = Math.hypot(b[0]-a[0], b[1]-a[1]);
-
-      if (segStart + segLen >= target || seg === pts.length-1) {
-        const t = segLen ? (target - segStart) / segLen : 0;
-        out.push([a[0] + (b[0]-a[0])*t, a[1] + (b[1]-a[1])*t]);
-        break;
-      }
-
-      segStart += segLen;
-      seg++;
-    }
-  }
-
-  return out;
-}
-
-function smoothLoop(pts,passes,radius) {
-  let current = pts;
-
-  for (let p=0;p<passes;p++) {
-    const next = [];
-    const n = current.length;
-
-    for (let i=0;i<n;i++) {
-      let sx = 0, sy = 0, c = 0;
-      for (let k=-radius;k<=radius;k++) {
-        const q = current[(i+k+n) % n];
-        sx += q[0]; sy += q[1]; c++;
-      }
-      next.push([sx/c, sy/c]);
-    }
-
-    current = next;
-  }
-
-  return current;
-}
-
 function dominantColorFromMask(data,mask,n) {
   const buckets = new Map();
 
@@ -745,8 +633,8 @@ function dominantColorFromMask(data,mask,n) {
   };
 }
 
-/* Starting hue for the trail, taken from the image's dominant color.
-   Grey or washed-out images get a random hue so trails still vary. */
+/* Starting hue taken from the image's dominant color.
+   Grey or washed-out images get a random hue so colors still vary. */
 function colorToHue(c) {
   const r = c.r/255, g = c.g/255, b = c.b/255;
   const max = Math.max(r,g,b), min = Math.min(r,g,b);
@@ -763,14 +651,27 @@ function colorToHue(c) {
   return h < 0 ? h + 1 : h;
 }
 
-function fallbackLoops() {
+/* Pool entry layout: x, y, depthFromEdge (0..1). Edge indices point at rim pixels. */
+function fallbackPool() {
   const pts = [];
-  for (let i=0;i<360;i++) {
-    const a = (i/360)*Math.PI*2;
-    const r = 1 + .12*Math.sin(a*3) + .06*Math.cos(a*5);
-    pts.push([64 + Math.cos(a)*r*40, 64 + Math.sin(a)*r*50]);
+  const edge = [];
+  const rx = 40, ry = 50;
+
+  for (let y=-ry;y<=ry;y++) {
+    for (let x=-rx;x<=rx;x++) {
+      const e = (x*x)/(rx*rx) + (y*y)/(ry*ry);
+      if (e > 1) continue;
+
+      const d = 1 - Math.sqrt(e);
+      if (d < .03) edge.push(pts.length/3);
+      pts.push(x, -y, d);
+    }
   }
-  return [{pts, f:0}];
+
+  const scale = SILHOUETTE_SIZE / (ry*2);
+  for (let i=0;i<pts.length;i+=3) { pts[i] *= scale; pts[i+1] *= scale; }
+
+  return {pts:new Float32Array(pts), edge:new Uint32Array(edge), cell:scale};
 }
 
 function loadImage(file) {
@@ -782,8 +683,6 @@ function loadImage(file) {
     img.src = url;
   });
 }
-
-const INNER_LEVELS = [.14,.28,.42,.56,.70,.84];
 
 async function extractSilhouette(file) {
   try {
@@ -803,117 +702,55 @@ async function extractSilhouette(file) {
     const data = ctx.getImageData(0,0,w,h).data;
     const {mask, area} = buildMask(data,w,h);
 
-    if (area < 40) return {color:{...FALLBACK_COLOR}, loops:fallbackLoops()};
+    if (area < 40) return {color:{...FALLBACK_COLOR}, pool:fallbackPool()};
 
     const color = dominantColorFromMask(data,mask,w*h);
-
-    const outer = traceBoundary(mask,w,h);
-    if (outer.length < 12) return {color, loops:fallbackLoops()};
-
-    const loops = [{pts:outer, f:0}];
-
     const dist = distanceTransform(mask,w,h);
-    let maxD = 0;
-    for (let i=0;i<dist.length;i++) if (dist[i] > maxD) maxD = dist[i];
 
-    if (maxD >= 6) {
-      for (const level of INNER_LEVELS) {
-        const levelMask = new Uint8Array(w*h);
-        const cut = maxD * level;
-        for (let i=0;i<w*h;i++) levelMask[i] = dist[i] >= cut ? 1 : 0;
-
-        const part = largestComponent(levelMask,w,h);
-        if (part.area < 12) continue;
-
-        const loop = traceBoundary(part.mask,w,h);
-        if (loop.length >= 10) loops.push({pts:loop, f:level});
+    let minX = w, maxX = 0, minY = h, maxY = 0, maxD = 0;
+    for (let y=0;y<h;y++) {
+      for (let x=0;x<w;x++) {
+        const i = y*w+x;
+        if (!mask[i]) continue;
+        if (x < minX) minX = x;
+        if (x > maxX) maxX = x;
+        if (y < minY) minY = y;
+        if (y > maxY) maxY = y;
+        if (dist[i] > maxD) maxD = dist[i];
       }
     }
 
-    return {color, loops};
+    const cx = (minX + maxX + 1) / 2;
+    const cy = (minY + maxY + 1) / 2;
+    const fit = SILHOUETTE_SIZE / Math.max(maxX - minX + 1, maxY - minY + 1, 1);
+
+    const pts = [];
+    const edge = [];
+
+    for (let y=0;y<h;y++) {
+      for (let x=0;x<w;x++) {
+        const i = y*w+x;
+        if (!mask[i]) continue;
+
+        if (dist[i] <= 1.5) edge.push(pts.length/3);
+
+        pts.push(
+          (x + .5 - cx) * fit,
+          -(y + .5 - cy) * fit,
+          maxD > 0 ? dist[i] / maxD : 0
+        );
+      }
+    }
+
+    return {
+      color,
+      pool:{pts:new Float32Array(pts), edge:new Uint32Array(edge), cell:fit}
+    };
 
   } catch (error) {
     console.warn("Silhouette extraction failed for", file.name, error);
-    return {color:{...FALLBACK_COLOR}, loops:fallbackLoops()};
+    return {color:{...FALLBACK_COLOR}, pool:fallbackPool()};
   }
-}
-
-/* -------------------------------------------------------
-   3D LIGHT SCULPTURE DATA
-
-   The silhouette is built as a volume so the orbiting camera
-   has something to travel around:
-   - the outer outline is stacked in a few depth layers (the rim)
-   - each inner contour is placed in front of and behind the
-     rim, bulging outward toward the middle like a pillow
-------------------------------------------------------- */
-
-const RIM_LAYERS = [-.6,-.3,0,.3,.6];
-const PILLOW_HEIGHT = 1.5;
-
-function pillowHeight(f) {
-  return PILLOW_HEIGHT * Math.sqrt(Math.max(0, 1 - (1-f)*(1-f)));
-}
-
-function buildShapeData(loops) {
-  const outerRaw = loops[0].pts;
-  const outerLen = loopLength(outerRaw);
-
-  const prepared = loops.map((loop,li) => {
-    const count = li === 0
-      ? OUTER_POINTS
-      : Math.max(80, Math.min(OUTER_POINTS, Math.round(OUTER_POINTS * loopLength(loop.pts) / outerLen)));
-
-    return {
-      f: loop.f,
-      pts: smoothLoop(resampleLoop(loop.pts,count), 2, 2)
-    };
-  });
-
-  let minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity;
-  for (const p of prepared[0].pts) {
-    if (p[0] < minX) minX = p[0];
-    if (p[0] > maxX) maxX = p[0];
-    if (p[1] < minY) minY = p[1];
-    if (p[1] > maxY) maxY = p[1];
-  }
-
-  const cx = (minX + maxX) / 2;
-  const cy = (minY + maxY) / 2;
-  const scale = SILHOUETTE_SIZE / Math.max(maxX - minX, maxY - minY, 1);
-
-  const positions = [];
-  const orders = [];
-  const sizes = [];
-
-  const total = prepared.length;
-
-  prepared.forEach((loop,li) => {
-    // Loops are drawn one after another along their own path.
-    const start = (li / total) * .45;
-    const end = start + .55;
-
-    const depths = li === 0
-      ? RIM_LAYERS
-      : [-pillowHeight(loop.f), pillowHeight(loop.f)];
-
-    for (const z of depths) {
-      for (let i=0;i<loop.pts.length;i++) {
-        const x = (loop.pts[i][0] - cx) * scale;
-        const y = -(loop.pts[i][1] - cy) * scale;
-
-        positions.push(x,y,z);
-
-        const t = i / loop.pts.length;
-        orders.push(start + t * (end - start));
-
-        // World-space point size.
-        sizes.push(li === 0 ? .085 + Math.random()*.06 : .065 + Math.random()*.05);
-      }
-    }
-  });
-
-  return {positions,orders,sizes};
 }
 
 async function prepareSilhouettes() {
@@ -924,9 +761,7 @@ async function prepareSilhouettes() {
       "Extracting silhouettes: " + (i+1) + " / " + imageFiles.length;
 
     const result = await extractSilhouette(imageFiles[i]);
-    const data = buildShapeData(result.loops);
-
-    shapes.push({color:result.color, hue:colorToHue(result.color), data});
+    shapes.push({hue:colorToHue(result.color), pool:result.pool});
 
     await new Promise(requestAnimationFrame);
   }
@@ -937,40 +772,60 @@ async function prepareSilhouettes() {
 ------------------------------------------------------- */
 
 let renderer, scene, camera, clock;
-let equalizer = [];
-let rings = [];
-let backgroundParticles;
-let sculptures = [];
+let flock, flockGeometry, flockMaterial;
+let dust;
+let sky;
 
-let visualTime = 0;      // advances only while music plays
-let nextSpawn = 0;
-let reveal = 0;
+let flockTime = 0;       // drives the flight; runs while idle or playing
+let cycleTime = 0;       // murmuration cycle; runs only while music plays
 let orbitAngle = 0;
+let orbitSpeed = .25;
 let camDist = 20;
-let currentHue = .1;
-let started = false;
+let reveal = 0;
+let yawSet = false;
+let hueNow = .08;
+let hueTarget = .08;
+
+let bassAverage = 0;
+let lastBeat = -10;
 
 const TAN_HALF_FOV = Math.tan((FOV/2) * Math.PI/180);
-const BASE_Y = -SILHOUETTE_SIZE/2 - .6;
-const LOOK_AT = new THREE.Vector3(0,-.4,0);
+const LOOK_AT = new THREE.Vector3();
 
-// Uniforms shared by every sculpture so audio data is set once per frame.
-const shared = {
+/* Flock center path. Must match flockCenter() in the vertex shader. */
+function flockCenter(t,out) {
+  out.set(
+    Math.sin(t*.23)*2.6 + Math.sin(t*.51)*.8,
+    Math.sin(t*.31)*1.1,
+    Math.cos(t*.19)*2.2
+  );
+  return out;
+}
+
+const uniforms = {
   uTime:{value:0},
+  uCycle:{value:0},
+  uLag:{value:TRAIL_LAG},
   uAudio:{value:0},
-  uSub:{value:0},
   uBass:{value:0},
-  uLowMid:{value:0},
+  uMid:{value:0},
   uTreble:{value:0},
-  uPxScale:{value:1000}
+  uBeatT:{value:-100},
+  uBeatS:{value:0},
+  uYaw:{value:0},
+  uHue:{value:.08},
+  uReveal:{value:0},
+  uBright:{value:BRIGHTNESS},
+  uPxScale:{value:1000},
+  uSpec:{value:spec}
 };
 
 function computeCameraDistance() {
   const aspect = window.innerWidth / window.innerHeight;
 
-  // Fit the whole equalizer ring in view, portrait or landscape.
-  const needW = (RING_RADIUS + 1.6) * 2;
-  const needH = SILHOUETTE_SIZE + 4.5;
+  // Fit the whole flock in view, portrait or landscape.
+  const needW = 16;
+  const needH = 11.5;
 
   const distW = needW / (2 * TAN_HALF_FOV * aspect);
   const distH = needH / (2 * TAN_HALF_FOV);
@@ -980,18 +835,18 @@ function computeCameraDistance() {
 
 function updatePixelScale() {
   const size = renderer.getDrawingBufferSize(new THREE.Vector2());
-  shared.uPxScale.value = size.y / (2 * TAN_HALF_FOV);
+  uniforms.uPxScale.value = size.y / (2 * TAN_HALF_FOV);
 }
 
 function initScene() {
   scene = new THREE.Scene();
-  scene.background = new THREE.Color(0x020202);
+  scene.background = new THREE.Color(0x010102);
 
   camera = new THREE.PerspectiveCamera(
     FOV,
     window.innerWidth / window.innerHeight,
     .1,
-    250
+    400
   );
 
   renderer = new THREE.WebGLRenderer({
@@ -1010,63 +865,58 @@ function initScene() {
   computeCameraDistance();
   updatePixelScale();
 
-  createCylinderEqualizer();
-  createBackground();
+  createSky();
+  createDust();
+  createFlock();
 
   window.addEventListener("resize", onResize);
   document.addEventListener("fullscreenchange", onResize);
 }
 
-/* Equalizer: a ring of bars standing around the silhouette.
-   The camera orbits through the whole thing. */
-function createCylinderEqualizer() {
-  for (let i=0;i<BAR_COUNT;i++) {
-    const angle = (i/BAR_COUNT) * Math.PI * 2 + Math.PI/2;
+/* Dusk sky: a dark dome with a faint glow at the horizon that follows the flock's hue. */
+function createSky() {
+  const material = new THREE.ShaderMaterial({
+    uniforms:{uHue:uniforms.uHue},
+    side:THREE.BackSide,
+    depthWrite:false,
+    vertexShader:`
+      varying vec3 vDir;
+      void main() {
+        vDir = normalize(position);
+        gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0);
+      }
+    `,
+    fragmentShader:`
+      uniform float uHue;
+      varying vec3 vDir;
 
-    const geometry = new THREE.BoxGeometry(.15,1,.15);
-    geometry.translate(0,.5,0);   // grow upward from the base
+      vec3 hsv2rgb(vec3 c) {
+        vec4 K = vec4(1.0, 2.0/3.0, 1.0/3.0, 3.0);
+        vec3 p = abs(fract(c.xxx + K.xyz) * 6.0 - K.www);
+        return c.z * mix(K.xxx, clamp(p - K.xxx, 0.0, 1.0), c.y);
+      }
 
-    const material = new THREE.MeshBasicMaterial({
-      color:0xd5b46b,
-      transparent:true,
-      opacity:.85
-    });
+      void main() {
+        float h = vDir.y;
+        float glow = exp(-pow(h + .08, 2.0) * 7.0);
+        vec3 horizon = hsv2rgb(vec3(fract(uHue + .02), .7, 1.0)) * glow * .22;
+        vec3 zenith = hsv2rgb(vec3(fract(uHue + .6), .6, 1.0)) * smoothstep(-.1, 1.0, h) * .05;
+        gl_FragColor = vec4(horizon + zenith + vec3(.004,.004,.008), 1.0);
+      }
+    `
+  });
 
-    const bar = new THREE.Mesh(geometry,material);
-    bar.position.set(
-      Math.cos(angle)*RING_RADIUS,
-      BASE_Y,
-      Math.sin(angle)*RING_RADIUS
-    );
-
-    scene.add(bar);
-    equalizer.push(bar);
-  }
-
-  const makeRing = (radius, thickness, opacity) => {
-    const ring = new THREE.Mesh(
-      new THREE.TorusGeometry(radius,thickness,8,200),
-      new THREE.MeshBasicMaterial({color:0x80652e,transparent:true,opacity})
-    );
-    ring.rotation.x = Math.PI/2;
-    ring.position.y = BASE_Y;
-    ring.userData.baseOpacity = opacity;
-    scene.add(ring);
-    rings.push(ring);
-  };
-
-  makeRing(RING_RADIUS,.025,.75);
-  makeRing(RING_RADIUS + .45,.012,.4);
-  makeRing(RING_RADIUS - .45,.012,.4);
+  sky = new THREE.Mesh(new THREE.SphereGeometry(200,32,16), material);
+  scene.add(sky);
 }
 
-function createBackground() {
-  const count = 6000;
+/* Distant dust so the orbit has depth to travel through. */
+function createDust() {
+  const count = 5000;
   const positions = new Float32Array(count*3);
 
   for (let i=0;i<count;i++) {
-    // Shell around the scene so the orbit passes through depth.
-    const radius = 16 + Math.random()*34;
+    const radius = 24 + Math.random()*60;
     const theta = Math.random()*Math.PI*2;
     const phi = Math.acos(2*Math.random()-1);
 
@@ -1080,14 +930,14 @@ function createBackground() {
 
   const material = new THREE.PointsMaterial({
     color:0x806b43,
-    size:.07,
+    size:.12,
     transparent:true,
-    opacity:.5,
+    opacity:.45,
     depthWrite:false
   });
 
-  backgroundParticles = new THREE.Points(geometry,material);
-  scene.add(backgroundParticles);
+  dust = new THREE.Points(geometry,material);
+  scene.add(dust);
 }
 
 function onResize() {
@@ -1102,36 +952,48 @@ function onResize() {
 }
 
 /* -------------------------------------------------------
-   LIGHT TRAIL SHADER
+   THE FLOCK
 
-   Every point knows when the pen reaches it (aOrder).
-   Its age since then drives:
-   - fade (earliest parts of the drawing fade first)
-   - hue shift (the trail slides through the spectrum)
-   - a bright white-hot head while it is being drawn
-   Audio deformation runs on the GPU so tens of thousands
-   of particles stay smooth on a phone.
+   One Points object. Every bird is described by a few random
+   seeds and its flight is a pure function of time, so tens of
+   thousands of birds stay smooth on a phone. Each bird is drawn
+   TRAIL_STEPS times, at slightly earlier moments, which makes the
+   glowing trails.
+
+   Murmuration behavior:
+   - a dense ellipsoid of birds that bends, twists and breathes
+   - turning waves that sweep through the flock
+   - each section of the flock swells with its own frequencies
+   - beats send a shockwave outward from the flock's core
+   - on a cycle, birds peel off in a rolling wave and gather into
+     the silhouette of an image, then release back into the flock
 ------------------------------------------------------- */
 
 const vertexShader = `
-  attribute float aOrder;
-  attribute float aSize;
+  attribute vec2 aMisc;     // x: bird seed, y: trail index
+  attribute vec3 aTarget;   // where this bird goes when forming a silhouette
 
-  uniform float uAge;
-  uniform float uHue;
-  uniform float uDraw;
-  uniform float uTrail;
   uniform float uTime;
+  uniform float uCycle;
+  uniform float uLag;
   uniform float uAudio;
-  uniform float uSub;
   uniform float uBass;
-  uniform float uLowMid;
+  uniform float uMid;
   uniform float uTreble;
+  uniform float uBeatT;
+  uniform float uBeatS;
+  uniform float uYaw;
+  uniform float uHue;
+  uniform float uReveal;
+  uniform float uBright;
   uniform float uPxScale;
+  uniform float uSpec[${SPEC_BINS}];
 
   varying float vAlpha;
   varying float vHead;
   varying vec3 vColor;
+
+  const float PI = 3.14159265;
 
   vec3 hsv2rgb(vec3 c) {
     vec4 K = vec4(1.0, 2.0/3.0, 1.0/3.0, 3.0);
@@ -1139,42 +1001,134 @@ const vertexShader = `
     return c.z * mix(K.xxx, clamp(p - K.xxx, 0.0, 1.0), c.y);
   }
 
-  void main() {
-    float pointAge = uAge - aOrder * uDraw;
+  vec3 rotY(vec3 p, float a) {
+    float c = cos(a), s = sin(a);
+    return vec3(c*p.x + s*p.z, p.y, -s*p.x + c*p.z);
+  }
 
-    if (pointAge < 0.0) {
-      gl_Position = vec4(2.0,2.0,2.0,1.0);
-      gl_PointSize = 0.0;
-      vAlpha = 0.0;
-      vHead = 0.0;
-      vColor = vec3(0.0);
-      return;
+  vec3 flockCenter(float t) {
+    return vec3(
+      sin(t*.23)*2.6 + sin(t*.51)*.8,
+      sin(t*.31)*1.1,
+      cos(t*.19)*2.2
+    );
+  }
+
+  // 0 = free flight, 1 = fully gathered into the silhouette.
+  float formAmount(float ct) {
+    if (ct < 0.0) return 0.0;
+    float a = smoothstep(7.0, 9.5, ct);
+    float b = 1.0 - smoothstep(12.5, 15.0, ct);
+    return a * b;
+  }
+
+  void main() {
+    float k = aMisc.y;
+    float lag = k * uLag;
+    float t = uTime - lag;
+    float ct = uCycle - lag;
+
+    vec3 s = position;      // seeds in 0..1
+    float s4 = aMisc.x;
+
+    // ----- Base flock: a dense ellipsoid -----
+    float theta = 6.2831853 * s.x;
+    float cp = 2.0*s.y - 1.0;
+    float sp = sqrt(1.0 - cp*cp);
+    float r = pow(s.z, .36);
+    vec3 dir = vec3(sp*cos(theta), cp, sp*sin(theta));
+    vec3 b = dir * r * vec3(4.6, 2.0, 2.6);
+
+    // ----- Each section swells with its own frequencies -----
+    float u = clamp(b.x/4.6*.5 + .5, 0.0, .9999) * ${SPEC_BINS - 1}.0;
+    int i0 = int(u);
+    float lvl = mix(uSpec[i0], uSpec[min(i0+1, ${SPEC_BINS - 1})], fract(u));
+    b.x *= 1.0 + lvl*.18;
+    b.y *= 1.0 + lvl*.75;
+    b.z *= 1.0 + lvl*.45;
+
+    // ----- Growing in at the start -----
+    float grow = smoothstep(0.0, 1.0, uReveal);
+    b *= .1 + .9*grow;
+
+    // ----- Flock-wide motion: bend, twist, breathe -----
+    float tt = t * .55;
+    float bendAmp = 1.0 + uMid*.9;
+    b.y += sin(b.x*.45 + tt) * .9 * bendAmp;
+    b.z += cos(b.x*.38 - tt*.8) * 1.0 * bendAmp;
+
+    float tw = b.x * .12 * sin(tt*.7);
+    float ctw = cos(tw), stw = sin(tw);
+    b.yz = vec2(ctw*b.y - stw*b.z, stw*b.y + ctw*b.z);
+
+    float breathe = 1.0 + .28*sin(b.x*.9 - t*1.3);
+    b.yz *= breathe;
+
+    // ----- A turning wave sweeping through the flock -----
+    vec3 wd = normalize(vec3(.8,.3,.5));
+    float ph = dot(b, wd) - t*2.4;
+    float band = mod(ph, 7.0) - 3.5;
+    float front = exp(-band*band*.9);
+    b.y += front * .9 * (.5 + uMid);
+    b.xz += vec2(wd.z, -wd.x) * front * .6;
+
+    // ----- Beat shockwave from the core -----
+    float bt = t - uBeatT;
+    float shock = 0.0;
+    if (bt > 0.0 && bt < 2.2) {
+      float rad = bt * 9.0;
+      float d = length(b);
+      shock = exp(-pow(d - rad, 2.0) * .35) * exp(-bt*1.8) * uBeatS;
+      b += normalize(b + vec3(1e-4)) * shock * 1.6;
     }
 
-    float life = clamp(pointAge / uTrail, 0.0, 1.0);
-    float head = 1.0 - clamp(pointAge * 5.0, 0.0, 1.0);
+    // ----- Individual shimmer -----
+    float sw = .6 + s4*1.4;
+    b += vec3(
+      sin(t*sw*3.0 + s4*40.0),
+      cos(t*sw*2.6 + s4*23.0),
+      sin(t*sw*2.2 + s4*11.0)
+    ) * (.2 + uTreble*.4);
 
-    vec3 p = position;
+    b *= 1.0 + uBass*.18;
 
-    // Audio-driven ripple.
-    p.x += sin(uTime*2.2 + position.x*2.1 + position.y*1.7) * uLowMid * .16;
-    p.y += sin(uTime*4.0 + aOrder*60.0) * uTreble * .08;
-    p.z += sin(uTime*1.5 + position.x*2.0) * uBass * .22;
+    vec3 flockPos = flockCenter(t) + b;
 
-    // Bass breathes the whole shape; the trail drifts outward as it ages.
-    p *= 1.0 + uSub*.10 + uBass*.06 + life*.10;
+    // ----- Gathering into the silhouette -----
+    float F = formAmount(ct);
+    float f = smoothstep(0.0, 1.0, F*1.35 - s4*.35);
 
-    vec4 mvPosition = modelViewMatrix * vec4(p,1.0);
+    vec3 tgt = rotY(aTarget, uYaw);
+    tgt *= 1.0 + uBass*.05;
+    tgt += vec3(
+      sin(t*3.0 + s4*30.0),
+      cos(t*2.7 + s4*17.0),
+      sin(t*2.3 + s4*9.0)
+    ) * (.04 + uTreble*.12);
 
-    float pulse = 1.0 + uAudio*.7 + head*1.1;
-    gl_PointSize = aSize * pulse * uPxScale / -mvPosition.z;
+    vec3 target = flockCenter(t)*.25 + tgt;
 
-    float hue = fract(uHue + aOrder*.22 + pointAge*.10 + uTime*.03);
-    vec3 color = hsv2rgb(vec3(hue, .82 - head*.35, 1.0));
+    vec3 pos = mix(flockPos, target, f);
 
-    vColor = color;
+    // Birds swing out on curved paths while they travel.
+    pos += vec3(sin(s.x*20.0), cos(s.y*20.0), sin(s.z*20.0)) * sin(f*PI) * 1.1;
+
+    vec4 mvPosition = modelViewMatrix * vec4(pos, 1.0);
+
+    // ----- Size -----
+    float size = .06 + s4*.05;
+    size *= (k < .5) ? 1.25 : (1.0 - k*.12);
+    size *= 1.0 + uAudio*.5 + shock*.8;
+    gl_PointSize = size * uPxScale / -mvPosition.z;
+
+    // ----- Color: drifts with time, position and trail age -----
+    float hue = fract(uHue + s4*.12 + b.x*.03 + k*.045 + uTime*.025 + lvl*.15 + f*.06);
+    float head = (k < .5) ? 1.0 : 0.0;
+    vec3 color = hsv2rgb(vec3(hue, .8 - head*.25, 1.0));
+
+    vColor = color * (1.0 + lvl*.6);
     vHead = head;
-    vAlpha = pow(1.0 - life, 1.25);
+    vAlpha = (1.0 - k*.2) * (.75 + lvl*.4) * uBright * smoothstep(0.0, .4, uReveal);
 
     gl_Position = projectionMatrix * mvPosition;
   }
@@ -1192,44 +1146,43 @@ const fragmentShader = `
     float core = 1.0 - smoothstep(.02,.22,d);
     float glow = 1.0 - smoothstep(.08,.5,d);
 
-    float alpha = (core*.55 + glow*.28) * vAlpha;
-    if (alpha < .012) discard;
+    float alpha = (core*.4 + glow*.2) * vAlpha;
+    if (alpha < .008) discard;
 
-    vec3 color = vColor * (1.0 + glow*.9 + vHead*1.2);
+    vec3 color = vColor * (1.0 + glow*.6 + vHead*.5);
     gl_FragColor = vec4(color,alpha);
   }
 `;
 
-/* -------------------------------------------------------
-   CREATE / REMOVE SCULPTURES
-------------------------------------------------------- */
+let targetArray;
 
-function createSculpture(shape) {
-  const data = shape.data;
+function createFlock() {
+  const total = BIRDS * TRAIL_STEPS;
 
-  const geometry = new THREE.BufferGeometry();
+  const seeds = new Float32Array(total*3);
+  const misc = new Float32Array(total*2);
+  targetArray = new Float32Array(total*3);
 
-  geometry.setAttribute(
-    "position",
-    new THREE.BufferAttribute(new Float32Array(data.positions),3)
-  );
-  geometry.setAttribute(
-    "aOrder",
-    new THREE.Float32BufferAttribute(data.orders,1)
-  );
-  geometry.setAttribute(
-    "aSize",
-    new THREE.Float32BufferAttribute(data.sizes,1)
-  );
+  for (let b=0;b<BIRDS;b++) {
+    const s0 = Math.random(), s1 = Math.random(), s2 = Math.random(), s3 = Math.random();
 
-  const material = new THREE.ShaderMaterial({
-    uniforms: {
-      ...shared,
-      uAge:{value:0},
-      uHue:{value:shape.hue},
-      uDraw:{value:DRAW_TIME},
-      uTrail:{value:TRAIL_TIME}
-    },
+    for (let k=0;k<TRAIL_STEPS;k++) {
+      const v = b*TRAIL_STEPS + k;
+      seeds[v*3] = s0;
+      seeds[v*3+1] = s1;
+      seeds[v*3+2] = s2;
+      misc[v*2] = s3;
+      misc[v*2+1] = k;
+    }
+  }
+
+  flockGeometry = new THREE.BufferGeometry();
+  flockGeometry.setAttribute("position", new THREE.BufferAttribute(seeds,3));
+  flockGeometry.setAttribute("aMisc", new THREE.BufferAttribute(misc,2));
+  flockGeometry.setAttribute("aTarget", new THREE.BufferAttribute(targetArray,3));
+
+  flockMaterial = new THREE.ShaderMaterial({
+    uniforms,
     vertexShader,
     fragmentShader,
     transparent:true,
@@ -1237,108 +1190,87 @@ function createSculpture(shape) {
     blending:THREE.AdditiveBlending
   });
 
-  const points = new THREE.Points(geometry,material);
-  points.frustumCulled = false;
+  flock = new THREE.Points(flockGeometry,flockMaterial);
+  flock.frustumCulled = false;
+  scene.add(flock);
 
-  const group = new THREE.Group();
-  group.add(points);
-
-  group.userData = {
-    born:visualTime,
-    geometry,
-    material,
-    hue:shape.hue
-  };
-
-  scene.add(group);
-  sculptures.push(group);
-
-  currentHue = shape.hue;
+  assignShape(shapes[0]);
+  hueNow = hueTarget = shapes[0].hue;
 }
 
-function removeSculpture(group) {
-  scene.remove(group);
+/* Give every bird a spot inside the next silhouette:
+   some on its outline so the shape reads, the rest through its body. */
+function assignShape(shape) {
+  const pool = shape.pool;
+  const count = pool.pts.length / 3;
+  const edgeCount = pool.edge.length;
 
-  group.userData.geometry.dispose();
-  group.userData.material.dispose();
+  for (let b=0;b<BIRDS;b++) {
+    let idx;
 
-  sculptures = sculptures.filter(item => item !== group);
-}
+    if (edgeCount && Math.random() < EDGE_SHARE) {
+      idx = pool.edge[(Math.random()*edgeCount) | 0];
+    } else {
+      idx = (Math.random()*count) | 0;
+    }
 
-function clearSculptures() {
-  for (const group of [...sculptures]) removeSculpture(group);
-}
+    const x = pool.pts[idx*3] + (Math.random()-.5)*pool.cell;
+    const y = pool.pts[idx*3+1] + (Math.random()-.5)*pool.cell;
+    const depth = pool.pts[idx*3+2];
 
-function spawnNextSculpture() {
-  if (!shapes.length) return;
+    const z = (Math.random()*2 - 1) * (.2 + SILHOUETTE_DEPTH * Math.sqrt(depth));
 
-  const shape = shapes[imageIndex % shapes.length];
-  imageIndex++;
+    for (let k=0;k<TRAIL_STEPS;k++) {
+      const v = (b*TRAIL_STEPS + k) * 3;
+      targetArray[v] = x;
+      targetArray[v+1] = y;
+      targetArray[v+2] = z;
+    }
+  }
 
-  createSculpture(shape);
+  flockGeometry.attributes.aTarget.needsUpdate = true;
+  hueTarget = shape.hue;
 }
 
 /* -------------------------------------------------------
-   UPDATE VISUALS
+   UPDATE
 ------------------------------------------------------- */
 
-const tmpColor = new THREE.Color();
-
-function updateEqualizer(time) {
-  for (let i=0;i<equalizer.length;i++) {
-    const bar = equalizer[i];
-    const level = barLevels[i];
-
-    const height = .1 + Math.pow(level,1.5) * 7.5;
-    bar.scale.y = Math.max(.1,height) * reveal;
-
-    // Bars take on the current drawing's hue and drift with the trail.
-    const hue = (currentHue + (i/BAR_COUNT)*.25 + time*.04) % 1;
-    tmpColor.setHSL(hue, .75, .45 + level*.25);
-    bar.material.color.copy(tmpColor);
-    bar.material.opacity = (.5 + level*.5) * reveal;
-  }
-
-  for (const ring of rings) {
-    tmpColor.setHSL((currentHue + time*.04) % 1, .5, .35);
-    ring.material.color.copy(tmpColor);
-    ring.material.opacity = ring.userData.baseOpacity * reveal;
-  }
+function hueStep(current,target,rate) {
+  const d = ((target - current + 1.5) % 1) - .5;
+  return ((current + d*rate) % 1 + 1) % 1;
 }
 
-function updateSculptures() {
-  const energy = bands.reduce((sum,value)=>sum+value,0)/6;
+function detectBeat(playing) {
+  if (!playing) return;
 
-  shared.uTime.value = clock.elapsedTime;
-  shared.uAudio.value = energy;
-  shared.uSub.value = bands[0];
-  shared.uBass.value = bands[1];
-  shared.uLowMid.value = bands[2];
-  shared.uTreble.value = bands[5];
+  const kick = bands[1] + bands[0]*.6;
+  const rise = kick - bassAverage;
+  bassAverage += (kick - bassAverage) * .03;
 
-  for (const group of [...sculptures]) {
-    const data = group.userData;
-    const age = visualTime - data.born;
-
-    data.material.uniforms.uAge.value = age;
-
-    if (age >= TOTAL_CYCLE) removeSculpture(group);
+  if (rise > .1 && flockTime - lastBeat > .3) {
+    lastBeat = flockTime;
+    uniforms.uBeatT.value = flockTime;
+    uniforms.uBeatS.value = Math.min(1, rise*3 + .3);
   }
 }
 
 function updateCamera(dt,time) {
   const energy = bands.reduce((sum,value)=>sum+value,0)/6;
 
-  // Continuous orbit around the drawing, a little faster on loud passages.
-  orbitAngle += dt * (.22 + energy*.5);
+  // Continuous orbit around the flock, a little faster on loud passages.
+  orbitSpeed = .22 + energy*.5;
+  orbitAngle += dt * orbitSpeed;
+
+  flockCenter(flockTime,LOOK_AT).multiplyScalar(.6);
 
   const elevation = .2 + Math.sin(time*.17)*.17;
   const dist = camDist - energy*1.1;
 
   camera.position.set(
-    Math.sin(orbitAngle) * Math.cos(elevation) * dist,
+    LOOK_AT.x + Math.sin(orbitAngle) * Math.cos(elevation) * dist,
     LOOK_AT.y + Math.sin(elevation) * dist,
-    Math.cos(orbitAngle) * Math.cos(elevation) * dist
+    LOOK_AT.z + Math.cos(orbitAngle) * Math.cos(elevation) * dist
   );
 
   camera.lookAt(LOOK_AT);
@@ -1353,28 +1285,51 @@ function animate() {
   const time = clock.elapsedTime;
 
   const playing = !player.paused && !player.ended;
+  const running = playing || !hasPlayed;
 
-  reveal = Math.min(1, reveal + dt*.7);
+  reveal = Math.min(1, reveal + dt*.4);
 
-  // Drawing is driven by the music: the drawing clock only runs while
-  // audio plays, and nothing is drawn until playback starts.
+  updateAudioBands();
+
+  const energy = bands.reduce((sum,value)=>sum+value,0)/6;
+
+  // The flock is alive before the music and while it plays;
+  // pausing freezes the flight but the camera keeps orbiting.
+  if (running) flockTime += dt * (.8 + energy*.9);
+
   if (playing) {
-    visualTime += dt;
+    cycleTime += dt;
 
-    if (visualTime >= nextSpawn) {
-      spawnNextSculpture();
-      nextSpawn = visualTime + TOTAL_CYCLE;
+    // Pick the silhouette's facing so it faces the camera mid-hold.
+    if (!yawSet && cycleTime >= 6.5) {
+      uniforms.uYaw.value = orbitAngle + orbitSpeed*3.5;
+      yawSet = true;
+    }
+
+    if (cycleTime >= CYCLE_LEN) {
+      cycleTime -= CYCLE_LEN;
+      imageIndex++;
+      assignShape(shapes[imageIndex % shapes.length]);
+      yawSet = false;
     }
   }
 
-  updateAudioBands();
-  updateEqualizer(time);
-  updateSculptures();
+  detectBeat(playing);
+
+  hueNow = hueStep(hueNow, hueTarget, Math.min(1, dt*.6));
+
+  uniforms.uTime.value = flockTime;
+  uniforms.uCycle.value = cycleTime;
+  uniforms.uAudio.value = energy;
+  uniforms.uBass.value = bands[1];
+  uniforms.uMid.value = bands[3];
+  uniforms.uTreble.value = bands[5];
+  uniforms.uHue.value = hueNow;
+  uniforms.uReveal.value = reveal;
+
   updateCamera(dt,time);
 
-  if (backgroundParticles) {
-    backgroundParticles.material.color.setHSL((currentHue + time*.02) % 1, .45, .5);
-  }
+  if (dust) dust.material.color.setHSL((hueNow + time*.02) % 1, .45, .5);
 
   renderer.render(scene,camera);
 }
@@ -1411,6 +1366,8 @@ app.addEventListener("pointerup", async () => {
 
 app.addEventListener("contextmenu", event => event.preventDefault());
 
+player.addEventListener("play", () => { hasPlayed = true; });
+
 /* -------------------------------------------------------
    FULL SCREEN / WAKE LOCK
 ------------------------------------------------------- */
@@ -1428,6 +1385,7 @@ function enterFullscreen() {
 }
 
 let wakeLock = null;
+let started = false;
 
 async function keepScreenAwake() {
   try {
@@ -1445,9 +1403,9 @@ document.addEventListener("visibilitychange", () => {
    1. Tap INITIALIZE: go full screen and unlock audio right away
       (browsers only allow this inside the tap).
    2. Extract silhouettes from every image.
-   3. Build the scene: only the idle equalizer ring appears.
-   4. After a short moment the music starts and the equalizer
-      begins drawing the silhouettes.
+   3. Build the scene: the flock grows in and starts to drift.
+   4. After a short moment the music starts and the flock begins
+      to move with it.
 ------------------------------------------------------- */
 
 async function unlockAudio() {
@@ -1460,8 +1418,10 @@ async function unlockAudio() {
     player.pause();
     player.currentTime = 0;
     player.muted = false;
+    hasPlayed = false;
   } catch (error) {
     player.muted = false;
+    hasPlayed = false;
     console.warn("Audio unlock failed", error);
   }
 }
@@ -1482,10 +1442,11 @@ launchButton.addEventListener("click",async () => {
     document.getElementById("setup").style.display = "none";
     app.style.display = "block";
 
-    visualTime = 0;
-    nextSpawn = 0;
+    flockTime = 0;
+    cycleTime = 0;
     reveal = 0;
     imageIndex = 0;
+    yawSet = false;
     started = true;
 
     initScene();
