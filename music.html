@@ -54,7 +54,7 @@ button:disabled { opacity: .35; cursor: not-allowed; }
 .setup-card {
   width: min(540px, 100%);
   border: 1px solid #5c4927;
-  background: rgba(10,10,10,.94);
+  background: rgba(10,10,10,.96);
   padding: 30px;
   box-shadow: 0 0 60px #000;
 }
@@ -193,24 +193,24 @@ h1 {
 "use strict";
 
 /* -------------------------------------------------------
-   SETTINGS
+   SETTINGS (tuned for mobile GPU smoothness + realism)
 ------------------------------------------------------- */
 
-const START_DELAY_MS = 2500;   // flock drifts alone before the music starts
-const BIRDS = 14000;           // birds in the flock
-const TRAIL_STEPS = 5;         // glowing trail points behind each bird
-const TRAIL_LAG = .08;         // seconds between trail points
+const START_DELAY_MS = 2000;   // flock drifts briefly before the music starts
+const BIRDS = 12000;           // crisp silhouette density without mobile throttling
+const TRAIL_STEPS = 4;         // directional streak history points per bird
+const TRAIL_LAG = .045;        // tighter lag for sharper velocity-aligned streaks
 
 const CYCLE_LEN = 16;          // seconds per murmuration cycle
 const SILHOUETTE_SIZE = 8.5;   // world units, largest side of the formed shape
-const SILHOUETTE_DEPTH = 2.4;  // increased depth for wider starling variation
-const EDGE_SHARE = .35;        // share of birds assigned to the silhouette edge
-const SHAPE_ACCURACY = .5;     // 0 = pure flock, 1 = every bird holds the shape
-const BRIGHTNESS = .85;
+const SILHOUETTE_DEPTH = 2.4;  // volume depth of the formed shape
+const EDGE_SHARE = .38;        // share of birds assigned to crisp outer edges
+const SHAPE_ACCURACY = .52;    // share closely following the silhouette
+const BRIGHTNESS = .88;
 
-const SPREAD_MULT = 3.0;       // 3x particle variation distance (allows off-screen drift)
+const SPREAD_MULT = 3.0;       // 3x spatial variation (allows off-screen drift)
 
-const WORK_SIZE = 128;         // working resolution for silhouette extraction
+const WORK_SIZE = 128;
 const FOV = 48;
 
 /* -------------------------------------------------------
@@ -317,9 +317,9 @@ function updateAudioBands() {
 
   analyser.getByteFrequencyData(frequencyData);
 
-  // Fast attack on initialization and rising transients so early triggers are caught
-  const attack = initFrames < 60 ? .65 : .42;
-  const decay = .18;
+  // Fast attack on initialization so the very first hits trigger immediately
+  const attack = initFrames < 60 ? .7 : .45;
+  const decay = .16;
 
   for (let i=0;i<6;i++) {
     const [start,end] = binRange(bandRanges[i][0], bandRanges[i][1]);
@@ -328,13 +328,12 @@ function updateAudioBands() {
     bands[i] += (val - bands[i]) * speed;
   }
 
-  // 16 log-spaced bins mapped to individual particle groups
   for (let k=0;k<SPEC_BINS;k++) {
     const [start,end] = specRanges[k];
-    let value = averageBins(start,end) * (1 + (k/SPEC_BINS)*1.1);
+    let value = averageBins(start,end) * (1 + (k/SPEC_BINS)*1.15);
     value = Math.min(1, value);
 
-    const speed = value > spec[k] ? .6 : .14;
+    const speed = value > spec[k] ? .65 : .14;
     spec[k] += (value - spec[k]) * speed;
   }
 }
@@ -347,8 +346,8 @@ async function initializeAudio() {
 
   audioContext = new (window.AudioContext || window.webkitAudioContext)();
   analyser = audioContext.createAnalyser();
-  analyser.fftSize = 8192;
-  analyser.smoothingTimeConstant = .62;
+  analyser.fftSize = 4096; // lighter FFT for mobile responsiveness
+  analyser.smoothingTimeConstant = .58;
 
   frequencyData = new Uint8Array(analyser.frequencyBinCount);
 
@@ -773,7 +772,7 @@ let flock, flockGeometry, flockMaterial;
 let flockTime = 0;
 let cycleTime = 0;
 let orbitAngle = 0;
-let orbitSpeed = .25;
+let orbitSpeed = .22;
 let camDist = 20;
 let reveal = 0;
 let yawSet = false;
@@ -844,13 +843,14 @@ function initScene() {
   );
 
   renderer = new THREE.WebGLRenderer({
-    antialias:true,
+    antialias:false, // sharper mobile FPS with additive glow points
     alpha:false,
     powerPreference:"high-performance"
   });
 
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio,2));
-  renderer.setSize(window.innerWidth,window.innerHeight);
+  // Cap pixel ratio at 1.75 for crispness without mobile thermal throttling
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.75));
+  renderer.setSize(window.innerWidth, window.innerHeight);
   renderer.outputColorSpace = THREE.SRGBColorSpace;
   sceneHolder.appendChild(renderer.domElement);
 
@@ -859,7 +859,6 @@ function initScene() {
   computeCameraDistance();
   updatePixelScale();
 
-  // No sky dome and no background dust — pure starling murmuration focus.
   createFlock();
 
   window.addEventListener("resize", onResize);
@@ -871,20 +870,24 @@ function onResize() {
 
   camera.aspect = window.innerWidth / window.innerHeight;
   camera.updateProjectionMatrix();
-  renderer.setSize(window.innerWidth,window.innerHeight);
+  renderer.setSize(window.innerWidth, window.innerHeight);
 
   computeCameraDistance();
   updatePixelScale();
 }
 
 /* -------------------------------------------------------
-   THE FLOCK (Localized Group Math + 3x Spatial Variation)
+   THE FLOCK (Realistic Starling Physics in Vertex/Fragment)
+   - Anisotropic spacing (tighter lateral, wider vertical/depth)
+   - Scale-free traveling phase waves with low damping
+   - Localized EQ group math (only small pockets react)
+   - Velocity-aligned directional streaks + wing shimmer
 ------------------------------------------------------- */
 
 const vertexShader = `
   attribute vec2 aMisc;     // x: bird seed, y: trail index
-  attribute vec3 aTarget;   // where this bird goes when forming a silhouette
-  attribute float aGroup;   // frequency group index (0..1) mapped to bass/mid/treble/spec
+  attribute vec3 aTarget;   // target position inside silhouette
+  attribute float aGroup;   // frequency group index (0..1)
 
   uniform float uTime;
   uniform float uCycle;
@@ -906,6 +909,8 @@ const vertexShader = `
 
   varying float vAlpha;
   varying float vHead;
+  varying float vAngle;
+  varying float vShimmer;
   varying vec3 vColor;
 
   const float PI = 3.14159265;
@@ -936,6 +941,126 @@ const vertexShader = `
     return a * b;
   }
 
+  // Evaluate a starling's position at time t so we can compute true velocity tangent
+  vec3 evalPosition(float t, float ct, vec3 s, float s4, float grp, vec3 tgtBase) {
+    // Anisotropic spacing: tighter left/right, wider up/down & depth, scaled 3x
+    float theta = 6.2831853 * s.x;
+    float cp = 2.0*s.y - 1.0;
+    float sp = sqrt(1.0 - cp*cp);
+    float r = pow(s.z, .32);
+    vec3 dir = vec3(sp*cos(theta), cp, sp*sin(theta));
+    vec3 b = dir * r * vec3(4.2, 2.6, 3.2) * uSpread;
+
+    // Group math: each particle only reacts to its assigned EQ bin
+    float groupF = grp * float(${SPEC_BINS - 1});
+    int g0 = int(floor(groupF));
+    int g1 = min(g0 + 1, ${SPEC_BINS - 1});
+    float grpLvl = mix(uSpec[g0], uSpec[g1], fract(groupF));
+
+    float bassW   = 1.0 - smoothstep(0.0, 0.4, grp);
+    float midW    = clamp(1.0 - abs(grp - 0.5) * 3.0, 0.0, 1.0);
+    float trebleW = smoothstep(0.6, 1.0, grp);
+
+    float localPulse = grpLvl * 0.85 + bassW * uBass * 0.95 + midW * uMid * 0.65 + trebleW * uTreble * 0.75;
+
+    // Moving localized pocket so EQ hits never warp the whole flock
+    vec3 pocketCenter = vec3(
+      sin(t * 0.42 + grp * 6.28318) * 6.5,
+      cos(t * 0.35 + grp * 4.1) * 3.5,
+      sin(t * 0.28 + grp * 5.2) * 4.5
+    );
+    float distToPocket = length(b - pocketCenter);
+    float localMask = exp(-(distToPocket * distToPocket) / 28.0);
+
+    vec3 groupDir = normalize(vec3(
+      sin(grp * 12.566 + s4 * 6.283),
+      cos(grp * 9.424 + s.y * 6.283),
+      sin(grp * 15.708 + s.z * 6.283)
+    ));
+    b += groupDir * localPulse * localMask * 5.2;
+    b += dir * grpLvl * 2.6;
+
+    // Scale-free traveling phase wave (low damping heading wave like real starlings)
+    float tt = t * .52;
+    float wavePhase = dot(b, normalize(vec3(.75, .28, .6))) - t * 3.1;
+    float sheetFold = sin(wavePhase * 0.35) * 2.2;
+    b.y += sheetFold + sin(b.x * .21 + tt) * 1.3;
+    b.z += cos(b.x * .19 - tt * .75) * 1.5;
+
+    // Sharp ribbon turning wave sweeping through the flock
+    vec3 wd = normalize(vec3(.8,.3,.5));
+    float ph = dot(b, wd) - t*2.9;
+    float band = mod(ph, 18.0) - 9.0;
+    float front = exp(-band*band * .26);
+    b.y += front * (1.4 + uMid * midW * 2.8);
+    b.xz += vec2(wd.z, -wd.x) * front * (1.2 + grpLvl * 2.4);
+
+    // Grow in at start
+    float grow = smoothstep(0.0, 1.0, uReveal);
+    b *= .15 + .85 * grow;
+
+    // Beat shockwave ring (localized expansion)
+    float bt = t - uBeatT;
+    if (bt > 0.0 && bt < 2.5) {
+      float rad = bt * 18.0;
+      float d = length(b);
+      float shock = exp(-pow(d - rad, 2.0) * .16) * exp(-bt * 1.6) * uBeatS;
+      b += normalize(b + vec3(1e-4)) * shock * (2.5 + bassW * 3.8);
+    }
+
+    // Individual treble shimmer
+    float sw = .6 + s4 * 1.4;
+    b += vec3(
+      sin(t * sw * 3.2 + s4 * 40.0),
+      cos(t * sw * 2.7 + s4 * 23.0),
+      sin(t * sw * 2.3 + s4 * 11.0)
+    ) * (.4 + uTreble * trebleW * 1.8);
+
+    vec3 flockPos = flockCenter(t) + b;
+
+    // Silhouette gathering
+    float F = formAmount(ct);
+    float f = smoothstep(0.0, 1.0, F * 1.35 - s4 * .35);
+
+    float lockSeed = fract(sin(s4 * 91.7 + s.y * 37.1) * 43758.5453);
+    float lock = 1.0 - smoothstep(uAccuracy - .15, uAccuracy + .15, lockSeed);
+    float pull = f * mix(.32, .88, lock);
+
+    vec3 tgt = rotY(tgtBase, uYaw);
+    float tgtPocketDist = length(tgt - pocketCenter * 0.45);
+    float tgtLocalMask = exp(-(tgtPocketDist * tgtPocketDist) / 14.0);
+
+    vec3 flow = vec3(
+      sin(tgt.y*.55 + t*.9 + s.x*6.0),
+      sin(tgt.z*.8 + tgt.x*.3 + t*.75 + s.y*6.0),
+      sin(tgt.x*.5 + t*.85 + s.z*6.0)
+    ) * (.32 + grpLvl * tgtLocalMask * 1.8);
+
+    float orbitR = .25 + s4 * .85;
+    float orbitS = .55 + s.x * 1.1;
+    vec3 orbit = vec3(
+      cos(t * orbitS * 2.0 + s.y * 30.0),
+      sin(t * orbitS * 1.7 + s.z * 30.0),
+      cos(t * orbitS * 1.4 + s.x * 30.0)
+    ) * orbitR * (1.0 + uTreble * trebleW * 1.5);
+
+    tgt += flow + orbit;
+
+    if (bt > 0.0 && bt < 2.2) {
+      float radT = bt * 9.0;
+      float dT = length(tgt);
+      float shockT = exp(-pow(dT - radT, 2.0) * .45) * exp(-bt * 1.9) * uBeatS;
+      tgt += groupDir * shockT * tgtLocalMask * (1.4 + bassW * 2.2);
+    }
+
+    vec3 target = flockCenter(t) * .25 + tgt;
+    vec3 pos = mix(flockPos, target, pull);
+
+    // Wide curved transit paths
+    pos += vec3(sin(s.x*20.0), cos(s.y*20.0), sin(s.z*20.0)) * sin(f*PI) * 3.3;
+    return pos;
+  }
+
   void main() {
     float k = aMisc.y;
     float lag = k * uLag;
@@ -945,166 +1070,74 @@ const vertexShader = `
     vec3 s = position;
     float s4 = aMisc.x;
 
-    // ----- Base flock: expanded 3x so particles spread wide & off-screen -----
-    float theta = 6.2831853 * s.x;
-    float cp = 2.0*s.y - 1.0;
-    float sp = sqrt(1.0 - cp*cp);
-    float r = pow(s.z, .32);
-    vec3 dir = vec3(sp*cos(theta), cp, sp*sin(theta));
-    vec3 b = dir * r * vec3(4.6, 2.0, 2.6) * uSpread;
+    vec3 pos = evalPosition(t, ct, s, s4, aGroup, aTarget);
+    // Finite-difference velocity vector for banking & directional streak orientation
+    vec3 prevPos = evalPosition(t - 0.025, ct - 0.025, s, s4, aGroup, aTarget);
+    vec3 vel = pos - prevPos;
 
-    // ----- Group Math: each particle reacts only to its assigned EQ bin -----
+    vec4 mvPos = modelViewMatrix * vec4(pos, 1.0);
+    vec4 mvPrev = modelViewMatrix * vec4(prevPos, 1.0);
+    vec2 screenDir = mvPos.xy - mvPrev.xy;
+
+    // 2D angle on screen so point sprite stretches along flight direction
+    vAngle = atan(screenDir.y, screenDir.x);
+
+    // Perspective wing shimmer: broadside vs edge-on to camera
+    vec3 viewDir = normalize(-mvPos.xyz);
+    vec3 velView = normalize(mvPos.xyz - mvPrev.xyz + vec3(1e-5));
+    float broadside = 1.0 - abs(dot(viewDir, velView));
+    vShimmer = 0.55 + 0.45 * broadside;
+
+    // Group level for color/size modulation
     float groupF = aGroup * float(${SPEC_BINS - 1});
     int g0 = int(floor(groupF));
     int g1 = min(g0 + 1, ${SPEC_BINS - 1});
     float grpLvl = mix(uSpec[g0], uSpec[g1], fract(groupF));
 
-    // Localized band weighting (bass = lower groups, mid = center, treble = upper)
-    float bassW   = 1.0 - smoothstep(0.0, 0.4, aGroup);
-    float midW    = 1.0 - abs(aGroup - 0.5) * 3.0;
-    midW          = clamp(midW, 0.0, 1.0);
-    float trebleW = smoothstep(0.6, 1.0, aGroup);
+    float size = .085 + s4 * .065;
+    size *= (k < .5) ? 1.3 : (1.0 - k * .14);
+    size *= 1.0 + grpLvl * .65 + length(vel) * 1.1;
+    gl_PointSize = clamp(size * uPxScale / max(-mvPos.z, 0.1), 1.5, 42.0);
 
-    float localPulse = grpLvl * 0.8 + bassW * uBass * 0.9 + midW * uMid * 0.65 + trebleW * uTreble * 0.75;
-
-    // Localized spatial mask: pulsing only affects a small moving pocket of the field
-    vec3 pocketCenter = vec3(
-      sin(t * 0.42 + aGroup * 6.28318) * 6.5,
-      cos(t * 0.35 + aGroup * 4.1) * 3.5,
-      sin(t * 0.28 + aGroup * 5.2) * 4.5
-    );
-    float distToPocket = length(b - pocketCenter);
-    float localMask = exp(-(distToPocket * distToPocket) / 28.0);
-
-    // Apply expansion along the particle's own group math vector
-    vec3 groupDir = normalize(vec3(
-      sin(aGroup * 12.566 + s4 * 6.283),
-      cos(aGroup * 9.424 + s.y * 6.283),
-      sin(aGroup * 15.708 + s.z * 6.283)
-    ));
-    b += groupDir * localPulse * localMask * 5.2;
-    b += dir * grpLvl * 2.8;
-
-    // ----- Growing in at the start -----
-    float grow = smoothstep(0.0, 1.0, uReveal);
-    b *= .15 + .85*grow;
-
-    // ----- Flock-wide motion (subtle bend so shape isn't globally distorted) -----
-    float tt = t * .5;
-    b.y += sin(b.x*.22 + tt) * 1.4;
-    b.z += cos(b.x*.18 - tt*.7) * 1.6;
-
-    // ----- Localized turning wave sweeping through one pocket -----
-    vec3 wd = normalize(vec3(.8,.3,.5));
-    float ph = dot(b, wd) - t*2.8;
-    float band = mod(ph, 18.0) - 9.0;
-    float front = exp(-band*band * .22);
-    b.y += front * (1.2 + uMid * midW * 2.8);
-    b.xz += vec2(wd.z, -wd.x) * front * (1.0 + grpLvl * 2.4);
-
-    // ----- Localized beat shockwave (only excites particles near the wave ring) -----
-    float bt = t - uBeatT;
-    float shock = 0.0;
-    if (bt > 0.0 && bt < 2.5) {
-      float rad = bt * 18.0;
-      float d = length(b);
-      shock = exp(-pow(d - rad, 2.0) * .16) * exp(-bt * 1.6) * uBeatS;
-      // Weight the shockwave by each particle's group math
-      b += normalize(b + vec3(1e-4)) * shock * (2.4 + bassW * 3.8);
-    }
-
-    // ----- Individual treble shimmer -----
-    float sw = .6 + s4*1.4;
-    b += vec3(
-      sin(t*sw*3.0 + s4*40.0),
-      cos(t*sw*2.6 + s4*23.0),
-      sin(t*sw*2.2 + s4*11.0)
-    ) * (.45 + uTreble * trebleW * 1.8);
-
-    vec3 flockPos = flockCenter(t) + b;
-
-    // ----- Loosely gathering into the silhouette -----
-    float F = formAmount(ct);
-    float f = smoothstep(0.0, 1.0, F*1.35 - s4*.35);
-
-    float lockSeed = fract(sin(s4*91.7 + s.y*37.1) * 43758.5453);
-    float lock = 1.0 - smoothstep(uAccuracy - .15, uAccuracy + .15, lockSeed);
-    float pull = f * mix(.3, .85, lock);
-
-    vec3 tgt = rotY(aTarget, uYaw);
-
-    // Keep the silhouette intact; only disturb particles matching the local EQ trigger
-    float tgtPocketDist = length(tgt - pocketCenter * 0.45);
-    float tgtLocalMask = exp(-(tgtPocketDist * tgtPocketDist) / 14.0);
-
-    vec3 flow = vec3(
-      sin(tgt.y*.55 + t*.9 + s.x*6.0),
-      sin(tgt.z*.8 + tgt.x*.3 + t*.75 + s.y*6.0),
-      sin(tgt.x*.5 + t*.85 + s.z*6.0)
-    ) * (.35 + grpLvl * tgtLocalMask * 1.8);
-
-    float orbitR = .3 + s4*.9;
-    float orbitS = .5 + s.x*1.1;
-    vec3 orbit = vec3(
-      cos(t*orbitS*2.0 + s.y*30.0),
-      sin(t*orbitS*1.7 + s.z*30.0),
-      cos(t*orbitS*1.4 + s.x*30.0)
-    ) * orbitR * (1.0 + uTreble * trebleW * 1.6);
-
-    tgt += flow + orbit;
-
-    // Localized beat ripple inside the silhouette (does not warp the entire object)
-    if (bt > 0.0 && bt < 2.2) {
-      float radT = bt * 9.0;
-      float dT = length(tgt);
-      float shockT = exp(-pow(dT - radT, 2.0) * .45) * exp(-bt * 1.9) * uBeatS;
-      tgt += groupDir * shockT * tgtLocalMask * (1.4 + bassW * 2.2);
-    }
-
-    vec3 target = flockCenter(t)*.25 + tgt;
-    vec3 pos = mix(flockPos, target, pull);
-
-    // Curved transit paths with tripled spread when flying between flock and shape
-    pos += vec3(sin(s.x*20.0), cos(s.y*20.0), sin(s.z*20.0)) * sin(f*PI) * 3.3;
-
-    vec4 mvPosition = modelViewMatrix * vec4(pos, 1.0);
-
-    // ----- Size -----
-    float size = .065 + s4*.055;
-    size *= (k < .5) ? 1.25 : (1.0 - k*.12);
-    size *= 1.0 + grpLvl*.6 + shock*1.0;
-    gl_PointSize = size * uPxScale / max(-mvPosition.z, 0.1);
-
-    // ----- Color -----
-    float hue = fract(uHue + aGroup*.16 + s4*.08 + k*.045 + uTime*.025 + grpLvl*.18 + f*.06);
+    float hue = fract(uHue + aGroup*.14 + s4*.08 + k*.04 + uTime*.022 + grpLvl*.16);
     float head = (k < .5) ? 1.0 : 0.0;
-    vec3 color = hsv2rgb(vec3(hue, .82 - head*.25, 1.0));
+    vec3 color = hsv2rgb(vec3(hue, .78 - head*.22, 1.0));
 
-    vColor = color * (1.0 + grpLvl*.85);
+    vColor = color * (1.0 + grpLvl * .8);
     vHead = head;
-    vAlpha = (1.0 - k*.2) * (.75 + grpLvl*.45) * uBright * smoothstep(0.0, .35, uReveal);
+    vAlpha = (1.0 - k * .22) * (.72 + grpLvl * .45) * vShimmer * uBright * smoothstep(0.0, .35, uReveal);
 
-    gl_Position = projectionMatrix * mvPosition;
+    gl_Position = projectionMatrix * mvPos;
   }
 `;
 
 const fragmentShader = `
   varying float vAlpha;
   varying float vHead;
+  varying float vAngle;
+  varying float vShimmer;
   varying vec3 vColor;
 
   void main() {
-    vec2 centered = gl_PointCoord - vec2(.5);
-    float d = length(centered);
+    vec2 p = gl_PointCoord - vec2(.5);
 
-    float core = 1.0 - smoothstep(.02,.22,d);
-    float glow = 1.0 - smoothstep(.08,.5,d);
+    // Rotate sprite coordinates to align with flight tangent (streak silhouette)
+    float ca = cos(-vAngle), sa = sin(-vAngle);
+    vec2 r = vec2(ca * p.x - sa * p.y, sa * p.x + ca * p.y);
 
-    float alpha = (core*.42 + glow*.22) * vAlpha;
+    // Elongate horizontally along velocity vector to read as banking starlings
+    r.x *= 0.48;
+    r.y *= 1.45;
+    float d = length(r);
+
+    float core = 1.0 - smoothstep(.02, .19, d);
+    float glow = 1.0 - smoothstep(.08, .48, d);
+
+    float alpha = (core * .48 + glow * .20) * vAlpha;
     if (alpha < .008) discard;
 
-    vec3 color = vColor * (1.0 + glow*.6 + vHead*.5);
-    gl_FragColor = vec4(color,alpha);
+    vec3 color = vColor * (1.0 + glow * .55 + vHead * .45) * vShimmer;
+    gl_FragColor = vec4(color, alpha);
   }
 `;
 
@@ -1120,7 +1153,6 @@ function createFlock() {
 
   for (let b=0;b<BIRDS;b++) {
     const s0 = Math.random(), s1 = Math.random(), s2 = Math.random(), s3 = Math.random();
-    // Deterministic frequency group assignment per starling (0..1)
     const grp = ((b % SPEC_BINS) + Math.random()*0.15) / SPEC_BINS;
 
     for (let k=0;k<TRAIL_STEPS;k++) {
@@ -1203,7 +1235,6 @@ function detectBeat(playing) {
 
   const kick = bands[1] + bands[0]*.65;
   const rise = kick - bassAverage;
-  // Adapt faster during initialization so first beats are caught immediately
   const avgRate = initFrames < 60 ? .09 : .03;
   bassAverage += (kick - bassAverage) * avgRate;
 
@@ -1218,12 +1249,12 @@ function detectBeat(playing) {
 function updateCamera(dt,time) {
   const energy = bands.reduce((sum,value)=>sum+value,0)/6;
 
-  orbitSpeed = .22 + energy*.5;
+  orbitSpeed = .20 + energy*.48;
   orbitAngle += dt * orbitSpeed;
 
   flockCenter(flockTime,LOOK_AT).multiplyScalar(.6);
 
-  const elevation = .2 + Math.sin(time*.17)*.17;
+  const elevation = .18 + Math.sin(time*.17)*.18;
   const dist = camDist - energy*1.1;
 
   camera.position.set(
@@ -1240,7 +1271,7 @@ function animate() {
 
   if (!renderer || !scene) return;
 
-  const dt = Math.min(.1, clock.getDelta());
+  const dt = Math.min(.08, clock.getDelta());
   const time = clock.elapsedTime;
 
   const playing = !player.paused && !player.ended;
@@ -1248,7 +1279,7 @@ function animate() {
 
   if (playing) initFrames++;
 
-  reveal = Math.min(1, reveal + dt*.55);
+  reveal = Math.min(1, reveal + dt*.6);
 
   updateAudioBands();
 
@@ -1322,7 +1353,6 @@ app.addEventListener("contextmenu", event => event.preventDefault());
 
 player.addEventListener("play", () => {
   hasPlayed = true;
-  // Prime beat detection on play start so initial music hits flow immediately
   initFrames = 0;
   bassAverage = 0;
   lastBeat = flockTime - 1.0;
