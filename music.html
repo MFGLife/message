@@ -1329,12 +1329,14 @@ launch.addEventListener("click",async()=>{
     colorCurrent.copy(shapes[0].color);
     colorTarget.copy(shapes[0].color);
 
+
+initScene();
     updateTarget(0);
 
     setup.style.display="none";
     app.style.display="block";
 
-    initScene();
+    
 
     animationStarted=true;
     lastTime=0;
