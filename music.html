@@ -49,7 +49,7 @@ button:disabled { opacity: .35; cursor: not-allowed; }
   align-items: center;
   justify-content: center;
   padding: 20px;
-  background: radial-gradient(ellipse at center, #17130c 0%, #080808 50%, #020202 100%);
+  background: #000;
 }
 .setup-card {
   width: min(540px, 100%);
@@ -127,7 +127,7 @@ h1 {
   .setup-card { padding: 22px; }
 }
 
-/* ---------- Stage (no text, nothing but the visuals) ---------- */
+/* ---------- Stage (pure black, nothing but the starlings) ---------- */
 #app {
   position: fixed;
   inset: 0;
@@ -202,17 +202,13 @@ const TRAIL_STEPS = 5;         // glowing trail points behind each bird
 const TRAIL_LAG = .08;         // seconds between trail points
 
 const CYCLE_LEN = 16;          // seconds per murmuration cycle
-                               //  0-7s free flight, 7-9.5s gather,
-                               //  9.5-12.5s hold the silhouette,
-                               //  12.5-15s release, 15-16s free flight
-
 const SILHOUETTE_SIZE = 8.5;   // world units, largest side of the formed shape
-const SILHOUETTE_DEPTH = 1.6;  // thickness of the formed shape
+const SILHOUETTE_DEPTH = 2.4;  // increased depth for wider starling variation
 const EDGE_SHARE = .35;        // share of birds assigned to the silhouette edge
-const SHAPE_ACCURACY = .5;     // 0 = pure flock, 1 = every bird holds the shape.
-                               // At .5 about half the birds follow the shape; the rest
-                               // keep streaming and are only pulled toward it.
-const BRIGHTNESS = .8;         // lower if the flock looks too white, raise if dim
+const SHAPE_ACCURACY = .5;     // 0 = pure flock, 1 = every bird holds the shape
+const BRIGHTNESS = .85;
+
+const SPREAD_MULT = 3.0;       // 3x particle variation distance (allows off-screen drift)
 
 const WORK_SIZE = 128;         // working resolution for silhouette extraction
 const FOV = 48;
@@ -321,18 +317,24 @@ function updateAudioBands() {
 
   analyser.getByteFrequencyData(frequencyData);
 
+  // Fast attack on initialization and rising transients so early triggers are caught
+  const attack = initFrames < 60 ? .65 : .42;
+  const decay = .18;
+
   for (let i=0;i<6;i++) {
     const [start,end] = binRange(bandRanges[i][0], bandRanges[i][1]);
-    bands[i] += (averageBins(start,end) - bands[i]) * .25;
+    const val = averageBins(start,end);
+    const speed = val > bands[i] ? attack : decay;
+    bands[i] += (val - bands[i]) * speed;
   }
 
-  // 16 log-spaced bins: each section of the flock swells with its own frequencies.
+  // 16 log-spaced bins mapped to individual particle groups
   for (let k=0;k<SPEC_BINS;k++) {
     const [start,end] = specRanges[k];
-    let value = averageBins(start,end) * (1 + (k/SPEC_BINS)*.9);
-    value = Math.min(1,value);
+    let value = averageBins(start,end) * (1 + (k/SPEC_BINS)*1.1);
+    value = Math.min(1, value);
 
-    const speed = value > spec[k] ? .5 : .14;
+    const speed = value > spec[k] ? .6 : .14;
     spec[k] += (value - spec[k]) * speed;
   }
 }
@@ -346,7 +348,7 @@ async function initializeAudio() {
   audioContext = new (window.AudioContext || window.webkitAudioContext)();
   analyser = audioContext.createAnalyser();
   analyser.fftSize = 8192;
-  analyser.smoothingTimeConstant = .72;
+  analyser.smoothingTimeConstant = .62;
 
   frequencyData = new Uint8Array(analyser.frequencyBinCount);
 
@@ -362,12 +364,6 @@ async function initializeAudio() {
 
 /* -------------------------------------------------------
    SILHOUETTE EXTRACTION
-
-   For each image the subject is separated from the background
-   (alpha, or distance from the border color, with a luminance
-   fallback), cleaned up, and kept as a pool of filled pixels.
-   The flock samples this pool to decide where each bird goes
-   when it gathers into the shape.
 ------------------------------------------------------- */
 
 const FALLBACK_COLOR = {r:210,g:175,b:100};
@@ -636,8 +632,6 @@ function dominantColorFromMask(data,mask,n) {
   };
 }
 
-/* Starting hue taken from the image's dominant color.
-   Grey or washed-out images get a random hue so colors still vary. */
 function colorToHue(c) {
   const r = c.r/255, g = c.g/255, b = c.b/255;
   const max = Math.max(r,g,b), min = Math.min(r,g,b);
@@ -654,7 +648,6 @@ function colorToHue(c) {
   return h < 0 ? h + 1 : h;
 }
 
-/* Pool entry layout: x, y, depthFromEdge (0..1). Edge indices point at rim pixels. */
 function fallbackPool() {
   const pts = [];
   const edge = [];
@@ -771,16 +764,14 @@ async function prepareSilhouettes() {
 }
 
 /* -------------------------------------------------------
-   THREE.JS SCENE
+   THREE.JS SCENE (Pure Black — No Background Objects)
 ------------------------------------------------------- */
 
 let renderer, scene, camera, clock;
 let flock, flockGeometry, flockMaterial;
-let dust;
-let sky;
 
-let flockTime = 0;       // drives the flight; runs while idle or playing
-let cycleTime = 0;       // murmuration cycle; runs only while music plays
+let flockTime = 0;
+let cycleTime = 0;
 let orbitAngle = 0;
 let orbitSpeed = .25;
 let camDist = 20;
@@ -791,16 +782,16 @@ let hueTarget = .08;
 
 let bassAverage = 0;
 let lastBeat = -10;
+let initFrames = 0;
 
 const TAN_HALF_FOV = Math.tan((FOV/2) * Math.PI/180);
 const LOOK_AT = new THREE.Vector3();
 
-/* Flock center path. Must match flockCenter() in the vertex shader. */
 function flockCenter(t,out) {
   out.set(
-    Math.sin(t*.23)*2.6 + Math.sin(t*.51)*.8,
-    Math.sin(t*.31)*1.1,
-    Math.cos(t*.19)*2.2
+    Math.sin(t*.23)*3.6 + Math.sin(t*.51)*1.4,
+    Math.sin(t*.31)*1.8,
+    Math.cos(t*.19)*3.0
   );
   return out;
 }
@@ -820,14 +811,13 @@ const uniforms = {
   uReveal:{value:0},
   uBright:{value:BRIGHTNESS},
   uAccuracy:{value:SHAPE_ACCURACY},
+  uSpread:{value:SPREAD_MULT},
   uPxScale:{value:1000},
   uSpec:{value:spec}
 };
 
 function computeCameraDistance() {
   const aspect = window.innerWidth / window.innerHeight;
-
-  // Fit the whole flock in view, portrait or landscape.
   const needW = 16;
   const needH = 11.5;
 
@@ -844,7 +834,7 @@ function updatePixelScale() {
 
 function initScene() {
   scene = new THREE.Scene();
-  scene.background = new THREE.Color(0x010102);
+  scene.background = new THREE.Color(0x000000);
 
   camera = new THREE.PerspectiveCamera(
     FOV,
@@ -869,79 +859,11 @@ function initScene() {
   computeCameraDistance();
   updatePixelScale();
 
-  createSky();
-  createDust();
+  // No sky dome and no background dust — pure starling murmuration focus.
   createFlock();
 
   window.addEventListener("resize", onResize);
   document.addEventListener("fullscreenchange", onResize);
-}
-
-/* Dusk sky: a dark dome with a faint glow at the horizon that follows the flock's hue. */
-function createSky() {
-  const material = new THREE.ShaderMaterial({
-    uniforms:{uHue:uniforms.uHue},
-    side:THREE.BackSide,
-    depthWrite:false,
-    vertexShader:`
-      varying vec3 vDir;
-      void main() {
-        vDir = normalize(position);
-        gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0);
-      }
-    `,
-    fragmentShader:`
-      uniform float uHue;
-      varying vec3 vDir;
-
-      vec3 hsv2rgb(vec3 c) {
-        vec4 K = vec4(1.0, 2.0/3.0, 1.0/3.0, 3.0);
-        vec3 p = abs(fract(c.xxx + K.xyz) * 6.0 - K.www);
-        return c.z * mix(K.xxx, clamp(p - K.xxx, 0.0, 1.0), c.y);
-      }
-
-      void main() {
-        float h = vDir.y;
-        float glow = exp(-pow(h + .08, 2.0) * 7.0);
-        vec3 horizon = hsv2rgb(vec3(fract(uHue + .02), .7, 1.0)) * glow * .22;
-        vec3 zenith = hsv2rgb(vec3(fract(uHue + .6), .6, 1.0)) * smoothstep(-.1, 1.0, h) * .05;
-        gl_FragColor = vec4(horizon + zenith + vec3(.004,.004,.008), 1.0);
-      }
-    `
-  });
-
-  sky = new THREE.Mesh(new THREE.SphereGeometry(200,32,16), material);
-  scene.add(sky);
-}
-
-/* Distant dust so the orbit has depth to travel through. */
-function createDust() {
-  const count = 5000;
-  const positions = new Float32Array(count*3);
-
-  for (let i=0;i<count;i++) {
-    const radius = 24 + Math.random()*60;
-    const theta = Math.random()*Math.PI*2;
-    const phi = Math.acos(2*Math.random()-1);
-
-    positions[i*3] = radius*Math.sin(phi)*Math.cos(theta);
-    positions[i*3+1] = radius*Math.cos(phi)*.7;
-    positions[i*3+2] = radius*Math.sin(phi)*Math.sin(theta);
-  }
-
-  const geometry = new THREE.BufferGeometry();
-  geometry.setAttribute("position", new THREE.BufferAttribute(positions,3));
-
-  const material = new THREE.PointsMaterial({
-    color:0x806b43,
-    size:.12,
-    transparent:true,
-    opacity:.45,
-    depthWrite:false
-  });
-
-  dust = new THREE.Points(geometry,material);
-  scene.add(dust);
 }
 
 function onResize() {
@@ -956,26 +878,13 @@ function onResize() {
 }
 
 /* -------------------------------------------------------
-   THE FLOCK
-
-   One Points object. Every bird is described by a few random
-   seeds and its flight is a pure function of time, so tens of
-   thousands of birds stay smooth on a phone. Each bird is drawn
-   TRAIL_STEPS times, at slightly earlier moments, which makes the
-   glowing trails.
-
-   Murmuration behavior:
-   - a dense ellipsoid of birds that bends, twists and breathes
-   - turning waves that sweep through the flock
-   - each section of the flock swells with its own frequencies
-   - beats send a shockwave outward from the flock's core
-   - on a cycle, birds peel off in a rolling wave and gather into
-     the silhouette of an image, then release back into the flock
+   THE FLOCK (Localized Group Math + 3x Spatial Variation)
 ------------------------------------------------------- */
 
 const vertexShader = `
   attribute vec2 aMisc;     // x: bird seed, y: trail index
   attribute vec3 aTarget;   // where this bird goes when forming a silhouette
+  attribute float aGroup;   // frequency group index (0..1) mapped to bass/mid/treble/spec
 
   uniform float uTime;
   uniform float uCycle;
@@ -991,6 +900,7 @@ const vertexShader = `
   uniform float uReveal;
   uniform float uBright;
   uniform float uAccuracy;
+  uniform float uSpread;
   uniform float uPxScale;
   uniform float uSpec[${SPEC_BINS}];
 
@@ -1013,13 +923,12 @@ const vertexShader = `
 
   vec3 flockCenter(float t) {
     return vec3(
-      sin(t*.23)*2.6 + sin(t*.51)*.8,
-      sin(t*.31)*1.1,
-      cos(t*.19)*2.2
+      sin(t*.23)*3.6 + sin(t*.51)*1.4,
+      sin(t*.31)*1.8,
+      cos(t*.19)*3.0
     );
   }
 
-  // 0 = free flight, 1 = fully gathered into the silhouette.
   float formAmount(float ct) {
     if (ct < 0.0) return 0.0;
     float a = smoothstep(7.0, 9.5, ct);
@@ -1033,77 +942,88 @@ const vertexShader = `
     float t = uTime - lag;
     float ct = uCycle - lag;
 
-    vec3 s = position;      // seeds in 0..1
+    vec3 s = position;
     float s4 = aMisc.x;
 
-    // ----- Base flock: a dense ellipsoid -----
+    // ----- Base flock: expanded 3x so particles spread wide & off-screen -----
     float theta = 6.2831853 * s.x;
     float cp = 2.0*s.y - 1.0;
     float sp = sqrt(1.0 - cp*cp);
-    float r = pow(s.z, .36);
+    float r = pow(s.z, .32);
     vec3 dir = vec3(sp*cos(theta), cp, sp*sin(theta));
-    vec3 b = dir * r * vec3(4.6, 2.0, 2.6);
+    vec3 b = dir * r * vec3(4.6, 2.0, 2.6) * uSpread;
 
-    // ----- Each section swells with its own frequencies -----
-    float u = clamp(b.x/4.6*.5 + .5, 0.0, .9999) * ${SPEC_BINS - 1}.0;
-    int i0 = int(u);
-    float lvl = mix(uSpec[i0], uSpec[min(i0+1, ${SPEC_BINS - 1})], fract(u));
-    b.x *= 1.0 + lvl*.18;
-    b.y *= 1.0 + lvl*.75;
-    b.z *= 1.0 + lvl*.45;
+    // ----- Group Math: each particle reacts only to its assigned EQ bin -----
+    float groupF = aGroup * float(${SPEC_BINS - 1});
+    int g0 = int(floor(groupF));
+    int g1 = min(g0 + 1, ${SPEC_BINS - 1});
+    float grpLvl = mix(uSpec[g0], uSpec[g1], fract(groupF));
+
+    // Localized band weighting (bass = lower groups, mid = center, treble = upper)
+    float bassW   = 1.0 - smoothstep(0.0, 0.4, aGroup);
+    float midW    = 1.0 - abs(aGroup - 0.5) * 3.0;
+    midW          = clamp(midW, 0.0, 1.0);
+    float trebleW = smoothstep(0.6, 1.0, aGroup);
+
+    float localPulse = grpLvl * 0.8 + bassW * uBass * 0.9 + midW * uMid * 0.65 + trebleW * uTreble * 0.75;
+
+    // Localized spatial mask: pulsing only affects a small moving pocket of the field
+    vec3 pocketCenter = vec3(
+      sin(t * 0.42 + aGroup * 6.28318) * 6.5,
+      cos(t * 0.35 + aGroup * 4.1) * 3.5,
+      sin(t * 0.28 + aGroup * 5.2) * 4.5
+    );
+    float distToPocket = length(b - pocketCenter);
+    float localMask = exp(-(distToPocket * distToPocket) / 28.0);
+
+    // Apply expansion along the particle's own group math vector
+    vec3 groupDir = normalize(vec3(
+      sin(aGroup * 12.566 + s4 * 6.283),
+      cos(aGroup * 9.424 + s.y * 6.283),
+      sin(aGroup * 15.708 + s.z * 6.283)
+    ));
+    b += groupDir * localPulse * localMask * 5.2;
+    b += dir * grpLvl * 2.8;
 
     // ----- Growing in at the start -----
     float grow = smoothstep(0.0, 1.0, uReveal);
-    b *= .1 + .9*grow;
+    b *= .15 + .85*grow;
 
-    // ----- Flock-wide motion: bend, twist, breathe -----
-    float tt = t * .55;
-    float bendAmp = 1.0 + uMid*.9;
-    b.y += sin(b.x*.45 + tt) * .9 * bendAmp;
-    b.z += cos(b.x*.38 - tt*.8) * 1.0 * bendAmp;
+    // ----- Flock-wide motion (subtle bend so shape isn't globally distorted) -----
+    float tt = t * .5;
+    b.y += sin(b.x*.22 + tt) * 1.4;
+    b.z += cos(b.x*.18 - tt*.7) * 1.6;
 
-    float tw = b.x * .12 * sin(tt*.7);
-    float ctw = cos(tw), stw = sin(tw);
-    b.yz = vec2(ctw*b.y - stw*b.z, stw*b.y + ctw*b.z);
-
-    float breathe = 1.0 + .28*sin(b.x*.9 - t*1.3);
-    b.yz *= breathe;
-
-    // ----- A turning wave sweeping through the flock -----
+    // ----- Localized turning wave sweeping through one pocket -----
     vec3 wd = normalize(vec3(.8,.3,.5));
-    float ph = dot(b, wd) - t*2.4;
-    float band = mod(ph, 7.0) - 3.5;
-    float front = exp(-band*band*.9);
-    b.y += front * .9 * (.5 + uMid);
-    b.xz += vec2(wd.z, -wd.x) * front * .6;
+    float ph = dot(b, wd) - t*2.8;
+    float band = mod(ph, 18.0) - 9.0;
+    float front = exp(-band*band * .22);
+    b.y += front * (1.2 + uMid * midW * 2.8);
+    b.xz += vec2(wd.z, -wd.x) * front * (1.0 + grpLvl * 2.4);
 
-    // ----- Beat shockwave from the core -----
+    // ----- Localized beat shockwave (only excites particles near the wave ring) -----
     float bt = t - uBeatT;
     float shock = 0.0;
-    if (bt > 0.0 && bt < 2.2) {
-      float rad = bt * 9.0;
+    if (bt > 0.0 && bt < 2.5) {
+      float rad = bt * 18.0;
       float d = length(b);
-      shock = exp(-pow(d - rad, 2.0) * .35) * exp(-bt*1.8) * uBeatS;
-      b += normalize(b + vec3(1e-4)) * shock * 1.6;
+      shock = exp(-pow(d - rad, 2.0) * .16) * exp(-bt * 1.6) * uBeatS;
+      // Weight the shockwave by each particle's group math
+      b += normalize(b + vec3(1e-4)) * shock * (2.4 + bassW * 3.8);
     }
 
-    // ----- Individual shimmer -----
+    // ----- Individual treble shimmer -----
     float sw = .6 + s4*1.4;
     b += vec3(
       sin(t*sw*3.0 + s4*40.0),
       cos(t*sw*2.6 + s4*23.0),
       sin(t*sw*2.2 + s4*11.0)
-    ) * (.2 + uTreble*.4);
-
-    b *= 1.0 + uBass*.18;
+    ) * (.45 + uTreble * trebleW * 1.8);
 
     vec3 flockPos = flockCenter(t) + b;
 
     // ----- Loosely gathering into the silhouette -----
-    // Birds never lock onto a spot. Each one keeps flying: it circles its
-    // place in the shape, the shape itself ripples and flows, and only
-    // about half the birds (uAccuracy) follow the shape closely. The rest
-    // stay in the flock and are just drawn toward it.
     float F = formAmount(ct);
     float f = smoothstep(0.0, 1.0, F*1.35 - s4*.35);
 
@@ -1112,64 +1032,57 @@ const vertexShader = `
     float pull = f * mix(.3, .85, lock);
 
     vec3 tgt = rotY(aTarget, uYaw);
-    tgt *= 1.0 + uBass*.05;
 
-    // The shape flows and undulates like the flock does.
+    // Keep the silhouette intact; only disturb particles matching the local EQ trigger
+    float tgtPocketDist = length(tgt - pocketCenter * 0.45);
+    float tgtLocalMask = exp(-(tgtPocketDist * tgtPocketDist) / 14.0);
+
     vec3 flow = vec3(
       sin(tgt.y*.55 + t*.9 + s.x*6.0),
       sin(tgt.z*.8 + tgt.x*.3 + t*.75 + s.y*6.0),
       sin(tgt.x*.5 + t*.85 + s.z*6.0)
-    ) * (.55 + uMid*.5);
+    ) * (.35 + grpLvl * tgtLocalMask * 1.8);
 
-    // Each bird circles its place at its own speed and radius.
-    float orbitR = .3 + s4*.7;
+    float orbitR = .3 + s4*.9;
     float orbitS = .5 + s.x*1.1;
     vec3 orbit = vec3(
       cos(t*orbitS*2.0 + s.y*30.0),
       sin(t*orbitS*1.7 + s.z*30.0),
       cos(t*orbitS*1.4 + s.x*30.0)
-    ) * orbitR * (1.0 + uTreble*.8);
-
-    // The same turning wave sweeps through the shape.
-    float ph2 = dot(tgt, wd) - t*2.4;
-    float band2 = mod(ph2, 7.0) - 3.5;
-    float front2 = exp(-band2*band2*.9);
-    tgt.y += front2 * .7 * (.5 + uMid);
+    ) * orbitR * (1.0 + uTreble * trebleW * 1.6);
 
     tgt += flow + orbit;
 
-    // Beats ripple through the shape too.
-    float shockT = 0.0;
+    // Localized beat ripple inside the silhouette (does not warp the entire object)
     if (bt > 0.0 && bt < 2.2) {
       float radT = bt * 9.0;
       float dT = length(tgt);
-      shockT = exp(-pow(dT - radT, 2.0) * .35) * exp(-bt*1.8) * uBeatS;
-      tgt += normalize(tgt + vec3(1e-4)) * shockT * 1.2;
+      float shockT = exp(-pow(dT - radT, 2.0) * .45) * exp(-bt * 1.9) * uBeatS;
+      tgt += groupDir * shockT * tgtLocalMask * (1.4 + bassW * 2.2);
     }
 
     vec3 target = flockCenter(t)*.25 + tgt;
-
     vec3 pos = mix(flockPos, target, pull);
 
-    // Birds swing out on curved paths while they travel.
-    pos += vec3(sin(s.x*20.0), cos(s.y*20.0), sin(s.z*20.0)) * sin(f*PI) * 1.1;
+    // Curved transit paths with tripled spread when flying between flock and shape
+    pos += vec3(sin(s.x*20.0), cos(s.y*20.0), sin(s.z*20.0)) * sin(f*PI) * 3.3;
 
     vec4 mvPosition = modelViewMatrix * vec4(pos, 1.0);
 
     // ----- Size -----
-    float size = .06 + s4*.05;
+    float size = .065 + s4*.055;
     size *= (k < .5) ? 1.25 : (1.0 - k*.12);
-    size *= 1.0 + uAudio*.5 + shock*.8;
-    gl_PointSize = size * uPxScale / -mvPosition.z;
+    size *= 1.0 + grpLvl*.6 + shock*1.0;
+    gl_PointSize = size * uPxScale / max(-mvPosition.z, 0.1);
 
-    // ----- Color: drifts with time, position and trail age -----
-    float hue = fract(uHue + s4*.12 + b.x*.03 + k*.045 + uTime*.025 + lvl*.15 + f*.06);
+    // ----- Color -----
+    float hue = fract(uHue + aGroup*.16 + s4*.08 + k*.045 + uTime*.025 + grpLvl*.18 + f*.06);
     float head = (k < .5) ? 1.0 : 0.0;
-    vec3 color = hsv2rgb(vec3(hue, .8 - head*.25, 1.0));
+    vec3 color = hsv2rgb(vec3(hue, .82 - head*.25, 1.0));
 
-    vColor = color * (1.0 + lvl*.6);
+    vColor = color * (1.0 + grpLvl*.85);
     vHead = head;
-    vAlpha = (1.0 - k*.2) * (.75 + lvl*.4) * uBright * smoothstep(0.0, .4, uReveal);
+    vAlpha = (1.0 - k*.2) * (.75 + grpLvl*.45) * uBright * smoothstep(0.0, .35, uReveal);
 
     gl_Position = projectionMatrix * mvPosition;
   }
@@ -1187,7 +1100,7 @@ const fragmentShader = `
     float core = 1.0 - smoothstep(.02,.22,d);
     float glow = 1.0 - smoothstep(.08,.5,d);
 
-    float alpha = (core*.4 + glow*.2) * vAlpha;
+    float alpha = (core*.42 + glow*.22) * vAlpha;
     if (alpha < .008) discard;
 
     vec3 color = vColor * (1.0 + glow*.6 + vHead*.5);
@@ -1202,10 +1115,13 @@ function createFlock() {
 
   const seeds = new Float32Array(total*3);
   const misc = new Float32Array(total*2);
+  const groups = new Float32Array(total);
   targetArray = new Float32Array(total*3);
 
   for (let b=0;b<BIRDS;b++) {
     const s0 = Math.random(), s1 = Math.random(), s2 = Math.random(), s3 = Math.random();
+    // Deterministic frequency group assignment per starling (0..1)
+    const grp = ((b % SPEC_BINS) + Math.random()*0.15) / SPEC_BINS;
 
     for (let k=0;k<TRAIL_STEPS;k++) {
       const v = b*TRAIL_STEPS + k;
@@ -1214,12 +1130,14 @@ function createFlock() {
       seeds[v*3+2] = s2;
       misc[v*2] = s3;
       misc[v*2+1] = k;
+      groups[v] = Math.min(0.9999, grp);
     }
   }
 
   flockGeometry = new THREE.BufferGeometry();
   flockGeometry.setAttribute("position", new THREE.BufferAttribute(seeds,3));
   flockGeometry.setAttribute("aMisc", new THREE.BufferAttribute(misc,2));
+  flockGeometry.setAttribute("aGroup", new THREE.BufferAttribute(groups,1));
   flockGeometry.setAttribute("aTarget", new THREE.BufferAttribute(targetArray,3));
 
   flockMaterial = new THREE.ShaderMaterial({
@@ -1239,8 +1157,6 @@ function createFlock() {
   hueNow = hueTarget = shapes[0].hue;
 }
 
-/* Give every bird a spot inside the next silhouette:
-   some on its outline so the shape reads, the rest through its body. */
 function assignShape(shape) {
   const pool = shape.pool;
   const count = pool.pts.length / 3;
@@ -1285,21 +1201,23 @@ function hueStep(current,target,rate) {
 function detectBeat(playing) {
   if (!playing) return;
 
-  const kick = bands[1] + bands[0]*.6;
+  const kick = bands[1] + bands[0]*.65;
   const rise = kick - bassAverage;
-  bassAverage += (kick - bassAverage) * .03;
+  // Adapt faster during initialization so first beats are caught immediately
+  const avgRate = initFrames < 60 ? .09 : .03;
+  bassAverage += (kick - bassAverage) * avgRate;
 
-  if (rise > .1 && flockTime - lastBeat > .3) {
+  const threshold = initFrames < 60 ? .06 : .09;
+  if (rise > threshold && flockTime - lastBeat > .26) {
     lastBeat = flockTime;
     uniforms.uBeatT.value = flockTime;
-    uniforms.uBeatS.value = Math.min(1, rise*3 + .3);
+    uniforms.uBeatS.value = Math.min(1.2, rise*3.2 + .35);
   }
 }
 
 function updateCamera(dt,time) {
   const energy = bands.reduce((sum,value)=>sum+value,0)/6;
 
-  // Continuous orbit around the flock, a little faster on loud passages.
   orbitSpeed = .22 + energy*.5;
   orbitAngle += dt * orbitSpeed;
 
@@ -1328,20 +1246,19 @@ function animate() {
   const playing = !player.paused && !player.ended;
   const running = playing || !hasPlayed;
 
-  reveal = Math.min(1, reveal + dt*.4);
+  if (playing) initFrames++;
+
+  reveal = Math.min(1, reveal + dt*.55);
 
   updateAudioBands();
 
   const energy = bands.reduce((sum,value)=>sum+value,0)/6;
 
-  // The flock is alive before the music and while it plays;
-  // pausing freezes the flight but the camera keeps orbiting.
   if (running) flockTime += dt * (.8 + energy*.9);
 
   if (playing) {
     cycleTime += dt;
 
-    // Pick the silhouette's facing so it faces the camera mid-hold.
     if (!yawSet && cycleTime >= 6.5) {
       uniforms.uYaw.value = orbitAngle + orbitSpeed*3.5;
       yawSet = true;
@@ -1370,15 +1287,11 @@ function animate() {
 
   updateCamera(dt,time);
 
-  if (dust) dust.material.color.setHSL((hueNow + time*.02) % 1, .45, .5);
-
   renderer.render(scene,camera);
 }
 
 /* -------------------------------------------------------
-   PLAYBACK / TAP CONTROLS (invisible)
-
-   Double-tap: pause. Tap while paused: play.
+   PLAYBACK / TAP CONTROLS
 ------------------------------------------------------- */
 
 let lastTap = 0;
@@ -1407,7 +1320,13 @@ app.addEventListener("pointerup", async () => {
 
 app.addEventListener("contextmenu", event => event.preventDefault());
 
-player.addEventListener("play", () => { hasPlayed = true; });
+player.addEventListener("play", () => {
+  hasPlayed = true;
+  // Prime beat detection on play start so initial music hits flow immediately
+  initFrames = 0;
+  bassAverage = 0;
+  lastBeat = flockTime - 1.0;
+});
 
 /* -------------------------------------------------------
    FULL SCREEN / WAKE LOCK
@@ -1421,7 +1340,7 @@ function enterFullscreen() {
     try {
       const result = request.call(el, {navigationUI:"hide"});
       if (result && result.catch) result.catch(() => {});
-    } catch (error) { /* not supported (e.g. iPhone Safari) */ }
+    } catch (error) { /* ignore */ }
   }
 }
 
@@ -1440,13 +1359,6 @@ document.addEventListener("visibilitychange", () => {
 
 /* -------------------------------------------------------
    LAUNCH
-
-   1. Tap INITIALIZE: go full screen and unlock audio right away
-      (browsers only allow this inside the tap).
-   2. Extract silhouettes from every image.
-   3. Build the scene: the flock grows in and starts to drift.
-   4. After a short moment the music starts and the flock begins
-      to move with it.
 ------------------------------------------------------- */
 
 async function unlockAudio() {
@@ -1488,6 +1400,9 @@ launchButton.addEventListener("click",async () => {
     reveal = 0;
     imageIndex = 0;
     yawSet = false;
+    initFrames = 0;
+    bassAverage = 0;
+    lastBeat = -10;
     started = true;
 
     initScene();
@@ -1498,7 +1413,6 @@ launchButton.addEventListener("click",async () => {
         await initializeAudio();
         await player.play();
       } catch (error) {
-        // If the browser blocks autoplay, one tap starts it.
         console.warn(error);
       }
     }, START_DELAY_MS);
