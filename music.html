@@ -203,8 +203,8 @@ const TRAIL_LAG = .045;
 
 const CYCLE_LEN = 14;          // continuous morph cycle between silhouettes
 const SILHOUETTE_SIZE = 8.5;
-const SILHOUETTE_DEPTH = 2.0;  // slightly tighter depth for cleaner 10% core readability
-const EDGE_SHARE = .42;        // slightly more birds placed on silhouette edges
+const SILHOUETTE_DEPTH = 2.0;
+const EDGE_SHARE = .42;
 const SHAPE_ACCURACY = .52;
 const BRIGHTNESS = .88;
 
@@ -279,6 +279,9 @@ const bandRanges = [
 
 const SPEC_BINS = 16;
 const spec = new Float32Array(SPEC_BINS);
+const specPeak = new Float32Array(SPEC_BINS);
+const specShift = Array.from({ length: SPEC_BINS }, () => new THREE.Vector3());
+const specShiftVel = Array.from({ length: SPEC_BINS }, () => new THREE.Vector3());
 let specRanges = [];
 
 function binRange(minHz, maxHz) {
@@ -308,10 +311,13 @@ function buildSpecRanges() {
   }
 }
 
-function updateAudioBands() {
+function updateAudioBands(dt) {
   if (!analyser) {
     for (let i=0;i<6;i++) bands[i] *= .92;
-    for (let i=0;i<SPEC_BINS;i++) spec[i] *= .9;
+    for (let i=0;i<SPEC_BINS;i++) {
+      spec[i] *= .9;
+      specShift[i].multiplyScalar(.95);
+    }
     return;
   }
 
@@ -333,7 +339,30 @@ function updateAudioBands() {
     value = Math.min(1, value);
 
     const speed = value > spec[k] ? .65 : .14;
-    spec[k] += (value - spec[k]) * speed;
+    const prev = spec[k];
+    spec[k] += (value - prev) * speed;
+
+    // Equalizer trigger: when a bin jumps, fire a random directional impulse
+    // into that group's velocity so that pocket of starlings darts/banks in space.
+    const rise = value - specPeak[k];
+    specPeak[k] += (value - specPeak[k]) * 0.08;
+
+    if (rise > 0.14 && value > 0.25) {
+      const strength = Math.min(1.8, rise * 4.5 + value * 0.8);
+      const theta = Math.random() * Math.PI * 2;
+      const phi = Math.acos(2 * Math.random() - 1);
+      specShiftVel[k].x += Math.sin(phi) * Math.cos(theta) * strength * 4.5;
+      specShiftVel[k].y += Math.cos(phi) * strength * 3.2;
+      specShiftVel[k].z += Math.sin(phi) * Math.sin(theta) * strength * 4.5;
+    }
+
+    // Spring-damper integration so directional changes glide smoothly
+    specShift[k].x += specShiftVel[k].x * dt;
+    specShift[k].y += specShiftVel[k].y * dt;
+    specShift[k].z += specShiftVel[k].z * dt;
+
+    specShiftVel[k].multiplyScalar(Math.pow(0.28, dt));
+    specShift[k].multiplyScalar(Math.pow(0.45, dt));
   }
 }
 
@@ -784,12 +813,15 @@ let initFrames = 0;
 
 const TAN_HALF_FOV = Math.tan((FOV/2) * Math.PI/180);
 const LOOK_AT = new THREE.Vector3();
+const SMOOTH_LOOK = new THREE.Vector3();
 
-function flockCenter(t,out) {
+/* Free-flowing, unanchored flock center wandering widely through 3D space.
+   Must match flockCenter() in the vertex shader. */
+function flockCenter(t, out) {
   out.set(
-    Math.sin(t*.23)*3.6 + Math.sin(t*.51)*1.4,
-    Math.sin(t*.31)*1.8,
-    Math.cos(t*.19)*3.0
+    Math.sin(t * 0.19) * 9.5 + Math.sin(t * 0.43 + 1.2) * 3.8 + Math.cos(t * 0.11) * 4.5,
+    Math.sin(t * 0.27 + 0.7) * 5.2 + Math.cos(t * 0.17) * 2.6,
+    Math.cos(t * 0.16) * 8.5 + Math.sin(t * 0.31 + 2.4) * 3.2
   );
   return out;
 }
@@ -812,7 +844,8 @@ const uniforms = {
   uAccuracy:{value:SHAPE_ACCURACY},
   uSpread:{value:SPREAD_MULT},
   uPxScale:{value:1000},
-  uSpec:{value:spec}
+  uSpec:{value:spec},
+  uSpecShift:{value:specShift}
 };
 
 function computeCameraDistance() {
@@ -876,18 +909,18 @@ function onResize() {
 }
 
 /* -------------------------------------------------------
-   THE FLOCK (10% High-Accuracy Core + Smooth Dual-Target Morph)
+   THE FLOCK (Free-Flowing Core + EQ Random Directional Shifts)
 ------------------------------------------------------- */
 
 const vertexShader = `
   attribute vec2 aMisc;       // x: bird seed, y: trail index
   attribute vec3 aTarget;     // current silhouette target
-  attribute vec3 aTargetNext; // next silhouette target for seamless morphing
+  attribute vec3 aTargetNext; // next silhouette target
   attribute float aGroup;     // frequency group index (0..1)
 
   uniform float uTime;
   uniform float uCycle;
-  uniform float uMorph;       // 0..1 continuous blend from aTarget to aTargetNext
+  uniform float uMorph;
   uniform float uLag;
   uniform float uAudio;
   uniform float uBass;
@@ -903,6 +936,7 @@ const vertexShader = `
   uniform float uSpread;
   uniform float uPxScale;
   uniform float uSpec[${SPEC_BINS}];
+  uniform vec3 uSpecShift[${SPEC_BINS}];
 
   varying float vAlpha;
   varying float vHead;
@@ -923,16 +957,19 @@ const vertexShader = `
     return vec3(c*p.x + s*p.z, p.y, -s*p.x + c*p.z);
   }
 
+  // Free-flowing, unanchored flock center wandering widely in 3D space
   vec3 flockCenter(float t) {
     return vec3(
-      sin(t*.23)*3.6 + sin(t*.51)*1.4,
-      sin(t*.31)*1.8,
-      cos(t*.19)*3.0
+      sin(t * 0.19) * 9.5 + sin(t * 0.43 + 1.2) * 3.8 + cos(t * 0.11) * 4.5,
+      sin(t * 0.27 + 0.7) * 5.2 + cos(t * 0.17) * 2.6,
+      cos(t * 0.16) * 8.5 + Math_sin_fallback(t * 0.31 + 2.4) * 3.2
     );
   }
 
-  // Smooth continuous envelope: flock stays loosely connected to shapes
-  // while smoothly swelling into high readability every cycle.
+  float Math_sin_fallback(float x) {
+    return sin(x);
+  }
+
   float formAmount(float ct) {
     if (ct < 0.0) return 0.0;
     float s = sin(clamp(ct / ${CYCLE_LEN.toFixed(1)}, 0.0, 1.0) * PI);
@@ -940,7 +977,6 @@ const vertexShader = `
   }
 
   vec3 evalPosition(float t, float ct, vec3 s, float s4, float grp, vec3 tgtA, vec3 tgtB) {
-    // Anisotropic spacing, scaled 3x so free-flying particles roam off-screen
     float theta = 6.2831853 * s.x;
     float cp = 2.0*s.y - 1.0;
     float sp = sqrt(1.0 - cp*cp);
@@ -948,11 +984,13 @@ const vertexShader = `
     vec3 dir = vec3(sp*cos(theta), cp, sp*sin(theta));
     vec3 b = dir * r * vec3(4.2, 2.6, 3.2) * uSpread;
 
-    // Group math: each particle only reacts to its assigned EQ bin
+    // Group lookup & EQ-triggered random directional/space shift
     float groupF = grp * float(${SPEC_BINS - 1});
     int g0 = int(floor(groupF));
     int g1 = min(g0 + 1, ${SPEC_BINS - 1});
-    float grpLvl = mix(uSpec[g0], uSpec[g1], fract(groupF));
+    float gFrac = fract(groupF);
+    float grpLvl = mix(uSpec[g0], uSpec[g1], gFrac);
+    vec3 grpShift = mix(uSpecShift[g0], uSpecShift[g1], gFrac);
 
     float bassW   = 1.0 - smoothstep(0.0, 0.4, grp);
     float midW    = clamp(1.0 - abs(grp - 0.5) * 3.0, 0.0, 1.0);
@@ -968,6 +1006,9 @@ const vertexShader = `
     );
     float distToPocket = length(b - pocketCenter);
     float localMask = exp(-(distToPocket * distToPocket) / 28.0);
+
+    // Apply random EQ directional shift to this particle group
+    b += grpShift * (0.9 + localMask * 1.4);
 
     vec3 groupDir = normalize(vec3(
       sin(grp * 12.566 + s4 * 6.283),
@@ -1009,29 +1050,27 @@ const vertexShader = `
       sin(t * sw * 2.3 + s4 * 11.0)
     ) * (.4 + uTreble * trebleW * 1.8);
 
-    vec3 flockPos = flockCenter(t) + b;
+    // Free-flowing flock position
+    vec3 center = flockCenter(t);
+    vec3 flockPos = center + b;
 
-    // ----- Smooth staggered morph between current and next silhouette -----
+    // Smooth staggered morph between current and next silhouette
     float m = smoothstep(0.0, 1.0, clamp(uMorph * 1.35 - s4 * 0.35, 0.0, 1.0));
     vec3 morphTarget = mix(tgtA, tgtB, m);
     vec3 tgt = rotY(morphTarget, uYaw);
 
-    // ----- 10% High-Accuracy Core vs 90% Loose Murmuration -----
+    // 10% High-Accuracy Core vs 90% Loose Murmuration
     float lockSeed = fract(sin(s4 * 91.7 + s.y * 37.1) * 43758.5453);
-    // Exact 10% of particles become crisp, high-accuracy shape anchors
     float isCore = 1.0 - step(0.10, lockSeed);
     float midLock = 1.0 - smoothstep(uAccuracy - .15, uAccuracy + .15, lockSeed);
 
     float F = formAmount(ct);
     float f = smoothstep(0.0, 1.0, F * 1.25 - s4 * .25);
-    // Core birds lock sharply (~96%) to outline the shape; others stay looser
     float pull = mix(f * mix(.28, .78, midLock), mix(.82, .97, F), isCore);
 
     float tgtPocketDist = length(tgt - pocketCenter * 0.45);
     float tgtLocalMask = exp(-(tgtPocketDist * tgtPocketDist) / 14.0);
-
-    // Suppress flow/orbit distortion on the 10% high-accuracy core birds
-    float loosen = mix(1.0, 0.14, isCore);
+    float loosen = mix(1.0, 0.16, isCore);
 
     vec3 flow = vec3(
       sin(tgt.y*.55 + t*.9 + s.x*6.0),
@@ -1047,7 +1086,7 @@ const vertexShader = `
       cos(t * orbitS * 1.4 + s.x * 30.0)
     ) * orbitR * (1.0 + uTreble * trebleW * 1.5);
 
-    tgt += flow + orbit;
+    tgt += flow + orbit + grpShift * (0.28 * loosen);
 
     if (bt > 0.0 && bt < 2.2) {
       float radT = bt * 9.0;
@@ -1056,10 +1095,10 @@ const vertexShader = `
       tgt += groupDir * shockT * tgtLocalMask * (1.4 + bassW * 2.2) * loosen;
     }
 
-    vec3 target = flockCenter(t) * .25 + tgt;
+    // Core silhouette now rides freely with the wandering flock center (not pinned near origin)
+    vec3 target = center * 0.85 + tgt;
     vec3 pos = mix(flockPos, target, pull);
 
-    // Gentle curved transit arc during morphing so birds stream smoothly between shapes
     pos += vec3(sin(s.x*20.0), cos(s.y*20.0), sin(s.z*20.0)) * sin(m*PI) * (2.4 * loosen);
     return pos;
   }
@@ -1221,7 +1260,6 @@ function createFlock() {
 }
 
 function advanceMorphShape() {
-  // Promote previous next target to current target without snapping
   targetArray.set(targetNextArray);
   flockGeometry.attributes.aTarget.needsUpdate = true;
 
@@ -1263,18 +1301,20 @@ function updateCamera(dt,time) {
   orbitSpeed = .20 + energy*.48;
   orbitAngle += dt * orbitSpeed;
 
-  flockCenter(flockTime,LOOK_AT).multiplyScalar(.6);
+  flockCenter(flockTime, LOOK_AT);
+  // Smoothly lag the camera target behind the wandering flock so motion feels expansive
+  SMOOTH_LOOK.lerp(LOOK_AT, Math.min(1, dt * 1.4));
 
-  const elevation = .18 + Math.sin(time*.17)*.18;
+  const elevation = .18 + Math.sin(time*.17)*.22;
   const dist = camDist - energy*1.1;
 
   camera.position.set(
-    LOOK_AT.x + Math.sin(orbitAngle) * Math.cos(elevation) * dist,
-    LOOK_AT.y + Math.sin(elevation) * dist,
-    LOOK_AT.z + Math.cos(orbitAngle) * Math.cos(elevation) * dist
+    SMOOTH_LOOK.x + Math.sin(orbitAngle) * Math.cos(elevation) * dist,
+    SMOOTH_LOOK.y + Math.sin(elevation) * dist,
+    SMOOTH_LOOK.z + Math.cos(orbitAngle) * Math.cos(elevation) * dist
   );
 
-  camera.lookAt(LOOK_AT);
+  camera.lookAt(SMOOTH_LOOK);
 }
 
 function animate() {
@@ -1292,7 +1332,7 @@ function animate() {
 
   reveal = Math.min(1, reveal + dt*.6);
 
-  updateAudioBands();
+  updateAudioBands(dt);
 
   const energy = bands.reduce((sum,value)=>sum+value,0)/6;
 
@@ -1313,9 +1353,7 @@ function animate() {
     }
   }
 
-  // Smooth continuous morph progress across the whole cycle (0..1)
-  const morphT = cycleTime / CYCLE_LEN;
-  uniforms.uMorph.value = morphT;
+  uniforms.uMorph.value = cycleTime / CYCLE_LEN;
 
   detectBeat(playing);
 
