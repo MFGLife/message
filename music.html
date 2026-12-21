@@ -193,22 +193,22 @@ h1 {
 "use strict";
 
 /* -------------------------------------------------------
-   SETTINGS (tuned for mobile GPU smoothness + realism)
+   SETTINGS
 ------------------------------------------------------- */
 
-const START_DELAY_MS = 2000;   // flock drifts briefly before the music starts
-const BIRDS = 12000;           // crisp silhouette density without mobile throttling
-const TRAIL_STEPS = 4;         // directional streak history points per bird
-const TRAIL_LAG = .045;        // tighter lag for sharper velocity-aligned streaks
+const START_DELAY_MS = 2000;
+const BIRDS = 12000;
+const TRAIL_STEPS = 4;
+const TRAIL_LAG = .045;
 
-const CYCLE_LEN = 16;          // seconds per murmuration cycle
-const SILHOUETTE_SIZE = 8.5;   // world units, largest side of the formed shape
-const SILHOUETTE_DEPTH = 2.4;  // volume depth of the formed shape
-const EDGE_SHARE = .38;        // share of birds assigned to crisp outer edges
-const SHAPE_ACCURACY = .52;    // share closely following the silhouette
+const CYCLE_LEN = 14;          // continuous morph cycle between silhouettes
+const SILHOUETTE_SIZE = 8.5;
+const SILHOUETTE_DEPTH = 2.0;  // slightly tighter depth for cleaner 10% core readability
+const EDGE_SHARE = .42;        // slightly more birds placed on silhouette edges
+const SHAPE_ACCURACY = .52;
 const BRIGHTNESS = .88;
 
-const SPREAD_MULT = 3.0;       // 3x spatial variation (allows off-screen drift)
+const SPREAD_MULT = 3.0;       // 3x spatial variation for the free-flying flock
 
 const WORK_SIZE = 128;
 const FOV = 48;
@@ -317,7 +317,6 @@ function updateAudioBands() {
 
   analyser.getByteFrequencyData(frequencyData);
 
-  // Fast attack on initialization so the very first hits trigger immediately
   const attack = initFrames < 60 ? .7 : .45;
   const decay = .16;
 
@@ -346,7 +345,7 @@ async function initializeAudio() {
 
   audioContext = new (window.AudioContext || window.webkitAudioContext)();
   analyser = audioContext.createAnalyser();
-  analyser.fftSize = 4096; // lighter FFT for mobile responsiveness
+  analyser.fftSize = 4096;
   analyser.smoothingTimeConstant = .58;
 
   frequencyData = new Uint8Array(analyser.frequencyBinCount);
@@ -763,7 +762,7 @@ async function prepareSilhouettes() {
 }
 
 /* -------------------------------------------------------
-   THREE.JS SCENE (Pure Black — No Background Objects)
+   THREE.JS SCENE
 ------------------------------------------------------- */
 
 let renderer, scene, camera, clock;
@@ -772,7 +771,7 @@ let flock, flockGeometry, flockMaterial;
 let flockTime = 0;
 let cycleTime = 0;
 let orbitAngle = 0;
-let orbitSpeed = .22;
+let orbitSpeed = .20;
 let camDist = 20;
 let reveal = 0;
 let yawSet = false;
@@ -798,6 +797,7 @@ function flockCenter(t,out) {
 const uniforms = {
   uTime:{value:0},
   uCycle:{value:0},
+  uMorph:{value:0},
   uLag:{value:TRAIL_LAG},
   uAudio:{value:0},
   uBass:{value:0},
@@ -843,12 +843,11 @@ function initScene() {
   );
 
   renderer = new THREE.WebGLRenderer({
-    antialias:false, // sharper mobile FPS with additive glow points
+    antialias:false,
     alpha:false,
     powerPreference:"high-performance"
   });
 
-  // Cap pixel ratio at 1.75 for crispness without mobile thermal throttling
   renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.75));
   renderer.setSize(window.innerWidth, window.innerHeight);
   renderer.outputColorSpace = THREE.SRGBColorSpace;
@@ -877,20 +876,18 @@ function onResize() {
 }
 
 /* -------------------------------------------------------
-   THE FLOCK (Realistic Starling Physics in Vertex/Fragment)
-   - Anisotropic spacing (tighter lateral, wider vertical/depth)
-   - Scale-free traveling phase waves with low damping
-   - Localized EQ group math (only small pockets react)
-   - Velocity-aligned directional streaks + wing shimmer
+   THE FLOCK (10% High-Accuracy Core + Smooth Dual-Target Morph)
 ------------------------------------------------------- */
 
 const vertexShader = `
-  attribute vec2 aMisc;     // x: bird seed, y: trail index
-  attribute vec3 aTarget;   // target position inside silhouette
-  attribute float aGroup;   // frequency group index (0..1)
+  attribute vec2 aMisc;       // x: bird seed, y: trail index
+  attribute vec3 aTarget;     // current silhouette target
+  attribute vec3 aTargetNext; // next silhouette target for seamless morphing
+  attribute float aGroup;     // frequency group index (0..1)
 
   uniform float uTime;
   uniform float uCycle;
+  uniform float uMorph;       // 0..1 continuous blend from aTarget to aTargetNext
   uniform float uLag;
   uniform float uAudio;
   uniform float uBass;
@@ -934,16 +931,16 @@ const vertexShader = `
     );
   }
 
+  // Smooth continuous envelope: flock stays loosely connected to shapes
+  // while smoothly swelling into high readability every cycle.
   float formAmount(float ct) {
     if (ct < 0.0) return 0.0;
-    float a = smoothstep(7.0, 9.5, ct);
-    float b = 1.0 - smoothstep(12.5, 15.0, ct);
-    return a * b;
+    float s = sin(clamp(ct / ${CYCLE_LEN.toFixed(1)}, 0.0, 1.0) * PI);
+    return mix(0.28, 1.0, smoothstep(0.0, 1.0, s));
   }
 
-  // Evaluate a starling's position at time t so we can compute true velocity tangent
-  vec3 evalPosition(float t, float ct, vec3 s, float s4, float grp, vec3 tgtBase) {
-    // Anisotropic spacing: tighter left/right, wider up/down & depth, scaled 3x
+  vec3 evalPosition(float t, float ct, vec3 s, float s4, float grp, vec3 tgtA, vec3 tgtB) {
+    // Anisotropic spacing, scaled 3x so free-flying particles roam off-screen
     float theta = 6.2831853 * s.x;
     float cp = 2.0*s.y - 1.0;
     float sp = sqrt(1.0 - cp*cp);
@@ -963,7 +960,7 @@ const vertexShader = `
 
     float localPulse = grpLvl * 0.85 + bassW * uBass * 0.95 + midW * uMid * 0.65 + trebleW * uTreble * 0.75;
 
-    // Moving localized pocket so EQ hits never warp the whole flock
+    // Moving localized pocket
     vec3 pocketCenter = vec3(
       sin(t * 0.42 + grp * 6.28318) * 6.5,
       cos(t * 0.35 + grp * 4.1) * 3.5,
@@ -980,14 +977,13 @@ const vertexShader = `
     b += groupDir * localPulse * localMask * 5.2;
     b += dir * grpLvl * 2.6;
 
-    // Scale-free traveling phase wave (low damping heading wave like real starlings)
+    // Scale-free traveling phase wave
     float tt = t * .52;
     float wavePhase = dot(b, normalize(vec3(.75, .28, .6))) - t * 3.1;
     float sheetFold = sin(wavePhase * 0.35) * 2.2;
     b.y += sheetFold + sin(b.x * .21 + tt) * 1.3;
     b.z += cos(b.x * .19 - tt * .75) * 1.5;
 
-    // Sharp ribbon turning wave sweeping through the flock
     vec3 wd = normalize(vec3(.8,.3,.5));
     float ph = dot(b, wd) - t*2.9;
     float band = mod(ph, 18.0) - 9.0;
@@ -995,11 +991,9 @@ const vertexShader = `
     b.y += front * (1.4 + uMid * midW * 2.8);
     b.xz += vec2(wd.z, -wd.x) * front * (1.2 + grpLvl * 2.4);
 
-    // Grow in at start
     float grow = smoothstep(0.0, 1.0, uReveal);
     b *= .15 + .85 * grow;
 
-    // Beat shockwave ring (localized expansion)
     float bt = t - uBeatT;
     if (bt > 0.0 && bt < 2.5) {
       float rad = bt * 18.0;
@@ -1008,7 +1002,6 @@ const vertexShader = `
       b += normalize(b + vec3(1e-4)) * shock * (2.5 + bassW * 3.8);
     }
 
-    // Individual treble shimmer
     float sw = .6 + s4 * 1.4;
     b += vec3(
       sin(t * sw * 3.2 + s4 * 40.0),
@@ -1018,25 +1011,35 @@ const vertexShader = `
 
     vec3 flockPos = flockCenter(t) + b;
 
-    // Silhouette gathering
-    float F = formAmount(ct);
-    float f = smoothstep(0.0, 1.0, F * 1.35 - s4 * .35);
+    // ----- Smooth staggered morph between current and next silhouette -----
+    float m = smoothstep(0.0, 1.0, clamp(uMorph * 1.35 - s4 * 0.35, 0.0, 1.0));
+    vec3 morphTarget = mix(tgtA, tgtB, m);
+    vec3 tgt = rotY(morphTarget, uYaw);
 
+    // ----- 10% High-Accuracy Core vs 90% Loose Murmuration -----
     float lockSeed = fract(sin(s4 * 91.7 + s.y * 37.1) * 43758.5453);
-    float lock = 1.0 - smoothstep(uAccuracy - .15, uAccuracy + .15, lockSeed);
-    float pull = f * mix(.32, .88, lock);
+    // Exact 10% of particles become crisp, high-accuracy shape anchors
+    float isCore = 1.0 - step(0.10, lockSeed);
+    float midLock = 1.0 - smoothstep(uAccuracy - .15, uAccuracy + .15, lockSeed);
 
-    vec3 tgt = rotY(tgtBase, uYaw);
+    float F = formAmount(ct);
+    float f = smoothstep(0.0, 1.0, F * 1.25 - s4 * .25);
+    // Core birds lock sharply (~96%) to outline the shape; others stay looser
+    float pull = mix(f * mix(.28, .78, midLock), mix(.82, .97, F), isCore);
+
     float tgtPocketDist = length(tgt - pocketCenter * 0.45);
     float tgtLocalMask = exp(-(tgtPocketDist * tgtPocketDist) / 14.0);
+
+    // Suppress flow/orbit distortion on the 10% high-accuracy core birds
+    float loosen = mix(1.0, 0.14, isCore);
 
     vec3 flow = vec3(
       sin(tgt.y*.55 + t*.9 + s.x*6.0),
       sin(tgt.z*.8 + tgt.x*.3 + t*.75 + s.y*6.0),
       sin(tgt.x*.5 + t*.85 + s.z*6.0)
-    ) * (.32 + grpLvl * tgtLocalMask * 1.8);
+    ) * (.32 + grpLvl * tgtLocalMask * 1.8) * loosen;
 
-    float orbitR = .25 + s4 * .85;
+    float orbitR = (.25 + s4 * .85) * loosen;
     float orbitS = .55 + s.x * 1.1;
     vec3 orbit = vec3(
       cos(t * orbitS * 2.0 + s.y * 30.0),
@@ -1050,14 +1053,14 @@ const vertexShader = `
       float radT = bt * 9.0;
       float dT = length(tgt);
       float shockT = exp(-pow(dT - radT, 2.0) * .45) * exp(-bt * 1.9) * uBeatS;
-      tgt += groupDir * shockT * tgtLocalMask * (1.4 + bassW * 2.2);
+      tgt += groupDir * shockT * tgtLocalMask * (1.4 + bassW * 2.2) * loosen;
     }
 
     vec3 target = flockCenter(t) * .25 + tgt;
     vec3 pos = mix(flockPos, target, pull);
 
-    // Wide curved transit paths
-    pos += vec3(sin(s.x*20.0), cos(s.y*20.0), sin(s.z*20.0)) * sin(f*PI) * 3.3;
+    // Gentle curved transit arc during morphing so birds stream smoothly between shapes
+    pos += vec3(sin(s.x*20.0), cos(s.y*20.0), sin(s.z*20.0)) * sin(m*PI) * (2.4 * loosen);
     return pos;
   }
 
@@ -1070,25 +1073,21 @@ const vertexShader = `
     vec3 s = position;
     float s4 = aMisc.x;
 
-    vec3 pos = evalPosition(t, ct, s, s4, aGroup, aTarget);
-    // Finite-difference velocity vector for banking & directional streak orientation
-    vec3 prevPos = evalPosition(t - 0.025, ct - 0.025, s, s4, aGroup, aTarget);
+    vec3 pos = evalPosition(t, ct, s, s4, aGroup, aTarget, aTargetNext);
+    vec3 prevPos = evalPosition(t - 0.025, ct - 0.025, s, s4, aGroup, aTarget, aTargetNext);
     vec3 vel = pos - prevPos;
 
     vec4 mvPos = modelViewMatrix * vec4(pos, 1.0);
     vec4 mvPrev = modelViewMatrix * vec4(prevPos, 1.0);
     vec2 screenDir = mvPos.xy - mvPrev.xy;
 
-    // 2D angle on screen so point sprite stretches along flight direction
     vAngle = atan(screenDir.y, screenDir.x);
 
-    // Perspective wing shimmer: broadside vs edge-on to camera
     vec3 viewDir = normalize(-mvPos.xyz);
     vec3 velView = normalize(mvPos.xyz - mvPrev.xyz + vec3(1e-5));
     float broadside = 1.0 - abs(dot(viewDir, velView));
     vShimmer = 0.55 + 0.45 * broadside;
 
-    // Group level for color/size modulation
     float groupF = aGroup * float(${SPEC_BINS - 1});
     int g0 = int(floor(groupF));
     int g1 = min(g0 + 1, ${SPEC_BINS - 1});
@@ -1121,11 +1120,9 @@ const fragmentShader = `
   void main() {
     vec2 p = gl_PointCoord - vec2(.5);
 
-    // Rotate sprite coordinates to align with flight tangent (streak silhouette)
     float ca = cos(-vAngle), sa = sin(-vAngle);
     vec2 r = vec2(ca * p.x - sa * p.y, sa * p.x + ca * p.y);
 
-    // Elongate horizontally along velocity vector to read as banking starlings
     r.x *= 0.48;
     r.y *= 1.45;
     float d = length(r);
@@ -1141,7 +1138,34 @@ const fragmentShader = `
   }
 `;
 
-let targetArray;
+let targetArray, targetNextArray;
+
+function fillShapeBuffer(buffer, shape) {
+  const pool = shape.pool;
+  const count = pool.pts.length / 3;
+  const edgeCount = pool.edge.length;
+
+  for (let b=0;b<BIRDS;b++) {
+    let idx;
+    if (edgeCount && Math.random() < EDGE_SHARE) {
+      idx = pool.edge[(Math.random()*edgeCount) | 0];
+    } else {
+      idx = (Math.random()*count) | 0;
+    }
+
+    const x = pool.pts[idx*3] + (Math.random()-.5)*pool.cell;
+    const y = pool.pts[idx*3+1] + (Math.random()-.5)*pool.cell;
+    const depth = pool.pts[idx*3+2];
+    const z = (Math.random()*2 - 1) * (.18 + SILHOUETTE_DEPTH * Math.sqrt(depth));
+
+    for (let k=0;k<TRAIL_STEPS;k++) {
+      const v = (b*TRAIL_STEPS + k) * 3;
+      buffer[v] = x;
+      buffer[v+1] = y;
+      buffer[v+2] = z;
+    }
+  }
+}
 
 function createFlock() {
   const total = BIRDS * TRAIL_STEPS;
@@ -1150,6 +1174,7 @@ function createFlock() {
   const misc = new Float32Array(total*2);
   const groups = new Float32Array(total);
   targetArray = new Float32Array(total*3);
+  targetNextArray = new Float32Array(total*3);
 
   for (let b=0;b<BIRDS;b++) {
     const s0 = Math.random(), s1 = Math.random(), s2 = Math.random(), s3 = Math.random();
@@ -1171,6 +1196,7 @@ function createFlock() {
   flockGeometry.setAttribute("aMisc", new THREE.BufferAttribute(misc,2));
   flockGeometry.setAttribute("aGroup", new THREE.BufferAttribute(groups,1));
   flockGeometry.setAttribute("aTarget", new THREE.BufferAttribute(targetArray,3));
+  flockGeometry.setAttribute("aTargetNext", new THREE.BufferAttribute(targetNextArray,3));
 
   flockMaterial = new THREE.ShaderMaterial({
     uniforms,
@@ -1185,40 +1211,25 @@ function createFlock() {
   flock.frustumCulled = false;
   scene.add(flock);
 
-  assignShape(shapes[0]);
-  hueNow = hueTarget = shapes[0].hue;
+  const first = shapes[0];
+  const second = shapes[1 % shapes.length];
+  fillShapeBuffer(targetArray, first);
+  fillShapeBuffer(targetNextArray, second);
+  flockGeometry.attributes.aTarget.needsUpdate = true;
+  flockGeometry.attributes.aTargetNext.needsUpdate = true;
+  hueNow = hueTarget = first.hue;
 }
 
-function assignShape(shape) {
-  const pool = shape.pool;
-  const count = pool.pts.length / 3;
-  const edgeCount = pool.edge.length;
-
-  for (let b=0;b<BIRDS;b++) {
-    let idx;
-
-    if (edgeCount && Math.random() < EDGE_SHARE) {
-      idx = pool.edge[(Math.random()*edgeCount) | 0];
-    } else {
-      idx = (Math.random()*count) | 0;
-    }
-
-    const x = pool.pts[idx*3] + (Math.random()-.5)*pool.cell;
-    const y = pool.pts[idx*3+1] + (Math.random()-.5)*pool.cell;
-    const depth = pool.pts[idx*3+2];
-
-    const z = (Math.random()*2 - 1) * (.2 + SILHOUETTE_DEPTH * Math.sqrt(depth));
-
-    for (let k=0;k<TRAIL_STEPS;k++) {
-      const v = (b*TRAIL_STEPS + k) * 3;
-      targetArray[v] = x;
-      targetArray[v+1] = y;
-      targetArray[v+2] = z;
-    }
-  }
-
+function advanceMorphShape() {
+  // Promote previous next target to current target without snapping
+  targetArray.set(targetNextArray);
   flockGeometry.attributes.aTarget.needsUpdate = true;
-  hueTarget = shape.hue;
+
+  imageIndex++;
+  const nextShape = shapes[(imageIndex + 1) % shapes.length];
+  fillShapeBuffer(targetNextArray, nextShape);
+  flockGeometry.attributes.aTargetNext.needsUpdate = true;
+  hueTarget = shapes[imageIndex % shapes.length].hue;
 }
 
 /* -------------------------------------------------------
@@ -1290,22 +1301,25 @@ function animate() {
   if (playing) {
     cycleTime += dt;
 
-    if (!yawSet && cycleTime >= 6.5) {
+    if (!yawSet && cycleTime >= 4.0) {
       uniforms.uYaw.value = orbitAngle + orbitSpeed*3.5;
       yawSet = true;
     }
 
     if (cycleTime >= CYCLE_LEN) {
       cycleTime -= CYCLE_LEN;
-      imageIndex++;
-      assignShape(shapes[imageIndex % shapes.length]);
+      advanceMorphShape();
       yawSet = false;
     }
   }
 
+  // Smooth continuous morph progress across the whole cycle (0..1)
+  const morphT = cycleTime / CYCLE_LEN;
+  uniforms.uMorph.value = morphT;
+
   detectBeat(playing);
 
-  hueNow = hueStep(hueNow, hueTarget, Math.min(1, dt*.6));
+  hueNow = hueStep(hueNow, hueTarget, Math.min(1, dt*.45));
 
   uniforms.uTime.value = flockTime;
   uniforms.uCycle.value = cycleTime;
