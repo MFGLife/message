@@ -206,7 +206,7 @@ const SILHOUETTE_SIZE = 8.5;
 const SILHOUETTE_DEPTH = 2.0;
 const EDGE_SHARE = .42;
 const SHAPE_ACCURACY = .52;
-const BRIGHTNESS = .88;
+const BRIGHTNESS = .92;
 
 const SPREAD_MULT = 3.0;       // 3x spatial variation for the free-flying flock
 
@@ -339,11 +339,8 @@ function updateAudioBands(dt) {
     value = Math.min(1, value);
 
     const speed = value > spec[k] ? .65 : .14;
-    const prev = spec[k];
-    spec[k] += (value - prev) * speed;
+    spec[k] += (value - spec[k]) * speed;
 
-    // Equalizer trigger: when a bin jumps, fire a random directional impulse
-    // into that group's velocity so that pocket of starlings darts/banks in space.
     const rise = value - specPeak[k];
     specPeak[k] += (value - specPeak[k]) * 0.08;
 
@@ -356,7 +353,6 @@ function updateAudioBands(dt) {
       specShiftVel[k].z += Math.sin(phi) * Math.sin(theta) * strength * 4.5;
     }
 
-    // Spring-damper integration so directional changes glide smoothly
     specShift[k].x += specShiftVel[k].x * dt;
     specShift[k].y += specShiftVel[k].y * dt;
     specShift[k].z += specShiftVel[k].z * dt;
@@ -815,8 +811,7 @@ const TAN_HALF_FOV = Math.tan((FOV/2) * Math.PI/180);
 const LOOK_AT = new THREE.Vector3();
 const SMOOTH_LOOK = new THREE.Vector3();
 
-/* Free-flowing, unanchored flock center wandering widely through 3D space.
-   Must match flockCenter() in the vertex shader. */
+/* Must match flockCenter() in the vertex shader. */
 function flockCenter(t, out) {
   out.set(
     Math.sin(t * 0.19) * 9.5 + Math.sin(t * 0.43 + 1.2) * 3.8 + Math.cos(t * 0.11) * 4.5,
@@ -891,6 +886,10 @@ function initScene() {
   computeCameraDistance();
   updatePixelScale();
 
+  // Snap camera focus straight onto the flock center on frame 1
+  flockCenter(flockTime, LOOK_AT);
+  SMOOTH_LOOK.copy(LOOK_AT);
+
   createFlock();
 
   window.addEventListener("resize", onResize);
@@ -909,7 +908,7 @@ function onResize() {
 }
 
 /* -------------------------------------------------------
-   THE FLOCK (Free-Flowing Core + EQ Random Directional Shifts)
+   THE FLOCK (Strict GLSL ES — Valid Top-Down Ordering)
 ------------------------------------------------------- */
 
 const vertexShader = `
@@ -962,12 +961,8 @@ const vertexShader = `
     return vec3(
       sin(t * 0.19) * 9.5 + sin(t * 0.43 + 1.2) * 3.8 + cos(t * 0.11) * 4.5,
       sin(t * 0.27 + 0.7) * 5.2 + cos(t * 0.17) * 2.6,
-      cos(t * 0.16) * 8.5 + Math_sin_fallback(t * 0.31 + 2.4) * 3.2
+      cos(t * 0.16) * 8.5 + sin(t * 0.31 + 2.4) * 3.2
     );
-  }
-
-  float Math_sin_fallback(float x) {
-    return sin(x);
   }
 
   float formAmount(float ct) {
@@ -1050,7 +1045,6 @@ const vertexShader = `
       sin(t * sw * 2.3 + s4 * 11.0)
     ) * (.4 + uTreble * trebleW * 1.8);
 
-    // Free-flowing flock position
     vec3 center = flockCenter(t);
     vec3 flockPos = center + b;
 
@@ -1095,7 +1089,6 @@ const vertexShader = `
       tgt += groupDir * shockT * tgtLocalMask * (1.4 + bassW * 2.2) * loosen;
     }
 
-    // Core silhouette now rides freely with the wandering flock center (not pinned near origin)
     vec3 target = center * 0.85 + tgt;
     vec3 pos = mix(flockPos, target, pull);
 
@@ -1302,7 +1295,6 @@ function updateCamera(dt,time) {
   orbitAngle += dt * orbitSpeed;
 
   flockCenter(flockTime, LOOK_AT);
-  // Smoothly lag the camera target behind the wandering flock so motion feels expansive
   SMOOTH_LOOK.lerp(LOOK_AT, Math.min(1, dt * 1.4));
 
   const elevation = .18 + Math.sin(time*.17)*.22;
