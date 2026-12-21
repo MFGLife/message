@@ -2,24 +2,31 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover, user-scalable=no">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="theme-color" content="#000000">
 <title>Audio Orbit | W1</title>
 
 <style>
 :root {
   --gold: #d5b46b;
   --gold-light: #f4d99a;
-  --bg: #050505;
-  --panel: rgba(18,18,18,.94);
-  --muted: #858585;
 }
 * { box-sizing: border-box; }
-body {
+html, body {
   margin: 0;
-  background: var(--bg);
+  height: 100%;
+  background: #000;
   color: #eee;
   font-family: Arial, sans-serif;
   overflow: hidden;
+  overscroll-behavior: none;
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+  -webkit-tap-highlight-color: transparent;
 }
 button, input { font: inherit; }
 button {
@@ -33,6 +40,7 @@ button {
 button:hover { background: #292219; }
 button:disabled { opacity: .35; cursor: not-allowed; }
 
+/* ---------- Setup (only shown before recording) ---------- */
 #setup {
   position: fixed;
   inset: 0;
@@ -41,8 +49,7 @@ button:disabled { opacity: .35; cursor: not-allowed; }
   align-items: center;
   justify-content: center;
   padding: 20px;
-  background:
-    radial-gradient(ellipse at center, #17130c 0%, #080808 50%, #020202 100%);
+  background: radial-gradient(ellipse at center, #17130c 0%, #080808 50%, #020202 100%);
 }
 .setup-card {
   width: min(540px, 100%);
@@ -109,124 +116,34 @@ h1 {
   padding: 15px;
   letter-spacing: .18em;
 }
-#app {
-  position: fixed;
-  inset: 0;
-  display: none;
-}
-#scene {
-  position: absolute;
-  inset: 0;
-}
-#topbar {
-  position: absolute;
-  z-index: 2;
-  top: 0;
-  left: 0;
-  right: 0;
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  padding: 20px 25px;
-  pointer-events: none;
-}
-#topbar > * { pointer-events: auto; }
-#topBrand {
-  color: var(--gold-light);
-  font-size: 12px;
-  letter-spacing: .3em;
-}
-#trackName {
-  color: #999;
-  font-size: 11px;
-  text-align: right;
-  max-width: 55vw;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-#bands {
-  position: absolute;
-  z-index: 2;
-  left: 22px;
-  top: 50%;
-  transform: translateY(-50%);
-  display: flex;
-  flex-direction: column;
-  gap: 11px;
-  width: 115px;
-}
-.band { font-size: 9px; color: #999; letter-spacing: .1em; }
-.band-track {
-  height: 3px;
-  background: #242424;
-  margin-top: 5px;
-}
-.band-fill {
-  height: 100%;
-  width: 0%;
-  background: var(--gold);
-  box-shadow: 0 0 8px var(--gold);
-}
-#bottom {
-  position: absolute;
-  z-index: 2;
-  bottom: 0;
-  left: 0;
-  right: 0;
-  padding: 18px 22px 22px;
-  background: linear-gradient(transparent, rgba(0,0,0,.9));
-}
-#progress {
-  width: 100%;
-  height: 3px;
-  accent-color: var(--gold);
-  cursor: pointer;
-}
-.controls {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  margin-top: 12px;
-}
-.controls button { padding: 8px 13px; font-size: 11px; }
-#time {
-  color: #888;
-  font-size: 11px;
-  margin-left: auto;
-}
-#visualInfo {
-  position: absolute;
-  z-index: 2;
-  right: 24px;
-  bottom: 100px;
-  color: #777;
-  text-align: right;
-  font-size: 10px;
-  line-height: 1.8;
-  letter-spacing: .12em;
-}
-#visualColor {
-  display: inline-block;
-  width: 8px;
-  height: 8px;
-  border-radius: 50%;
-  margin-right: 7px;
-  background: var(--gold);
-}
 #notice {
   color: #777;
   font-size: 10px;
   margin-top: 12px;
   text-align: center;
+  line-height: 1.5;
 }
 @media(max-width:650px) {
-  #bands { left: 12px; width: 85px; }
-  .band { font-size: 8px; }
-  #topbar { padding: 15px; }
-  #bottom { padding: 12px; }
-  #visualInfo { right: 13px; bottom: 94px; }
   .setup-card { padding: 22px; }
+}
+
+/* ---------- Stage (no text, nothing but the visuals) ---------- */
+#app {
+  position: fixed;
+  inset: 0;
+  display: none;
+  background: #000;
+  cursor: none;
+  touch-action: none;
+}
+#scene {
+  position: absolute;
+  inset: 0;
+}
+#scene canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
 }
 </style>
 </head>
@@ -238,8 +155,8 @@ h1 {
     <div class="brand">W1 / AUDIO ORBIT</div>
     <h1>LIGHT FREQUENCY</h1>
     <div class="intro">
-      A real-time audio visualizer.<br>
-      Each image is traced into a silhouette that the equalizer draws in light.
+      Every image becomes a silhouette that the equalizer draws in light.<br>
+      The camera orbits the drawing while the music plays.
     </div>
 
     <div class="asset">
@@ -256,51 +173,40 @@ h1 {
 
     <div id="assetStatus">Select both assets to continue.</div>
     <button id="launch" disabled>INITIALIZE VISUALIZER</button>
-    <div id="notice">Images are processed locally. Original files are never modified.</div>
+    <div id="notice">
+      Starts full screen with no on-screen text, ready to record.<br>
+      Double-tap to pause. Tap to resume.
+    </div>
   </div>
 </div>
 
 <div id="app">
   <div id="scene"></div>
-
-  <div id="topbar">
-    <div id="topBrand">W1 / AUDIO ORBIT</div>
-    <div id="trackName">NO TRACK LOADED</div>
-  </div>
-
-  <div id="bands">
-    <div class="band">SUB BASS<div class="band-track"><div class="band-fill" id="b0"></div></div></div>
-    <div class="band">BASS<div class="band-track"><div class="band-fill" id="b1"></div></div></div>
-    <div class="band">LOW MID<div class="band-track"><div class="band-fill" id="b2"></div></div></div>
-    <div class="band">MID<div class="band-track"><div class="band-fill" id="b3"></div></div></div>
-    <div class="band">HIGH MID<div class="band-track"><div class="band-fill" id="b4"></div></div></div>
-    <div class="band">TREBLE<div class="band-track"><div class="band-fill" id="b5"></div></div></div>
-  </div>
-
-  <div id="visualInfo">
-    <div><span id="visualColor"></span><span id="colorLabel">WAITING FOR COLOR</span></div>
-    <div id="cycleLabel">DRAWING SEQUENCE / READY</div>
-    <div>2 SEC DRAW / 7 SEC TRAIL</div>
-  </div>
-
-  <div id="bottom">
-    <input id="progress" type="range" min="0" max="100" value="0">
-    <div class="controls">
-      <button id="playPause">PAUSE</button>
-      <button id="restart">RESTART</button>
-      <button id="fullScreen">FULL SCREEN</button>
-      <span id="time">00:00 / 00:00</span>
-    </div>
-  </div>
 </div>
 
-<audio id="player" crossorigin="anonymous"></audio>
+<audio id="player" crossorigin="anonymous" playsinline></audio>
 
 <script src="https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.min.js"></script>
 
 <script>
 (() => {
 "use strict";
+
+/* -------------------------------------------------------
+   SETTINGS
+------------------------------------------------------- */
+
+const START_DELAY_MS = 2500;      // idle ring orbiting before the music starts
+const DRAW_TIME = 2.0;            // seconds to draw a silhouette
+const TRAIL_TIME = 7.0;           // seconds for the trail to fade
+const TOTAL_CYCLE = DRAW_TIME + TRAIL_TIME;
+
+const WORK_SIZE = 144;            // working resolution for silhouette extraction
+const OUTER_POINTS = 2000;        // points along the outer outline (per depth layer)
+const SILHOUETTE_SIZE = 8.5;      // world units, largest side of the silhouette
+const RING_RADIUS = 5.8;          // equalizer cylinder radius
+const BAR_COUNT = 96;
+const FOV = 48;
 
 /* -------------------------------------------------------
    ASSETS
@@ -314,7 +220,7 @@ const player = document.getElementById("player");
 
 let audioFile = null;
 let imageFiles = [];
-let shapes = [];      // one processed silhouette per image
+let shapes = [];
 let imageIndex = 0;
 
 const supportedImage = /\.(png|jpe?g|webp|gif|bmp|avif)$/i;
@@ -348,12 +254,6 @@ function updateAssetStatus() {
 
 const app = document.getElementById("app");
 const sceneHolder = document.getElementById("scene");
-const progressBar = document.getElementById("progress");
-const timeDisplay = document.getElementById("time");
-const trackName = document.getElementById("trackName");
-const colorLabel = document.getElementById("colorLabel");
-const visualColor = document.getElementById("visualColor");
-const cycleLabel = document.getElementById("cycleLabel");
 
 let audioContext;
 let analyser;
@@ -371,41 +271,63 @@ const bandRanges = [
   [6000,20000]
 ];
 
-function getBandValue(minHz, maxHz) {
-  if (!analyser || !frequencyData) return 0;
+const barLevels = new Float32Array(BAR_COUNT);
+let barBins = [];
 
+function binRange(minHz, maxHz) {
   const nyquist = audioContext.sampleRate / 2;
   const binHz = nyquist / frequencyData.length;
 
   const start = Math.max(0, Math.floor(minHz / binHz));
-  const end = Math.min(frequencyData.length - 1, Math.ceil(maxHz / binHz));
+  const end = Math.max(start, Math.min(frequencyData.length - 1, Math.ceil(maxHz / binHz)));
 
+  return [start,end];
+}
+
+function averageBins(start,end) {
   let sum = 0;
-  let count = 0;
+  for (let i=start;i<=end;i++) sum += frequencyData[i];
+  return (sum / (end-start+1)) / 255;
+}
 
-  for (let i = start; i <= end; i++) {
-    sum += frequencyData[i];
-    count++;
+function buildBarBins() {
+  barBins = [];
+  const half = BAR_COUNT / 2;
+  const lo = 40, hi = 12000;
+
+  for (let k=0;k<half;k++) {
+    const f0 = lo * Math.pow(hi/lo, k/half);
+    const f1 = lo * Math.pow(hi/lo, (k+1)/half);
+    barBins.push(binRange(f0,f1));
   }
-
-  return count ? (sum / count) / 255 : 0;
 }
 
 function updateAudioBands() {
   if (!analyser) {
     for (let i=0;i<6;i++) bands[i] *= .92;
+    for (let i=0;i<BAR_COUNT;i++) barLevels[i] *= .9;
     return;
   }
 
   analyser.getByteFrequencyData(frequencyData);
 
   for (let i=0;i<6;i++) {
-    const [minHz,maxHz] = bandRanges[i];
-    const value = getBandValue(minHz,maxHz);
-    bands[i] += (value - bands[i]) * .25;
+    const [start,end] = binRange(bandRanges[i][0], bandRanges[i][1]);
+    bands[i] += (averageBins(start,end) - bands[i]) * .25;
+  }
 
-    const meter = document.getElementById("b" + i);
-    meter.style.width = Math.min(100, bands[i] * 150) + "%";
+  // Log-spaced spectrum, mirrored around the ring.
+  const half = BAR_COUNT / 2;
+  for (let i=0;i<BAR_COUNT;i++) {
+    const k = i < half ? i : (BAR_COUNT - 1 - i);
+    const [start,end] = barBins[k];
+
+    // Slight tilt so highs are as visible as lows.
+    let value = averageBins(start,end) * (1 + (k/half)*.9);
+    value = Math.min(1,value);
+
+    const speed = value > barLevels[i] ? .45 : .14;
+    barLevels[i] += (value - barLevels[i]) * speed;
   }
 }
 
@@ -426,29 +348,25 @@ async function initializeAudio() {
   audioSource.connect(analyser);
   analyser.connect(audioContext.destination);
 
+  buildBarBins();
   audioReady = true;
+
+  if (audioContext.state === "suspended") await audioContext.resume();
 }
 
 /* -------------------------------------------------------
    SILHOUETTE EXTRACTION
 
-   For every image:
-   1. Downscale to a small working canvas.
-   2. Separate subject from background
-      (alpha channel if present, otherwise distance from
-      the border color, with a luminance fallback).
-   3. Clean the mask: close gaps, fill holes, keep the
-      largest connected shape.
-   4. Trace the outer boundary, plus nested inner contours
-      from a distance transform, as ordered paths.
-   5. Resample + smooth the paths into evenly spaced points
-      so the equalizer can "draw" them progressively.
+   1. Downscale the image.
+   2. Separate subject from background (alpha, or distance
+      from the border color, with a luminance fallback).
+   3. Clean the mask and keep the largest shape.
+   4. Trace the outer boundary and nested inner contours
+      (from a distance transform) as ordered paths.
+   5. Resample + smooth so the paths can be drawn as light.
 ------------------------------------------------------- */
 
-const WORK_SIZE = 144;
-const OUTER_POINTS = 1000;
 const FALLBACK_COLOR = {r:210,g:175,b:100};
-
 const DIRS = [[1,0],[1,1],[0,1],[-1,1],[-1,0],[-1,-1],[0,-1],[1,-1]];
 
 function otsuThreshold(values, bins) {
@@ -597,14 +515,12 @@ function buildMask(data,w,h) {
   const n = w*h;
   let mask = new Uint8Array(n);
 
-  // 1) Transparent images: the alpha channel is the silhouette.
   let transparent = 0;
   for (let i=0;i<n;i++) if (data[i*4+3] < 128) transparent++;
 
   if (transparent / n > .02 && transparent / n < .95) {
     for (let i=0;i<n;i++) mask[i] = data[i*4+3] >= 128 ? 1 : 0;
   } else {
-    // 2) Opaque images: distance from the border (background) color.
     const br = [], bg = [], bb = [];
     const addBorder = (x,y) => {
       const i = (y*w+x)*4;
@@ -626,8 +542,6 @@ function buildMask(data,w,h) {
 
     const frac = countOn(mask) / n;
 
-    // 3) Fallback: luminance split, keeping the side that is
-    //    least present along the image border.
     if (frac < .03 || frac > .9) {
       const lum = new Uint8Array(n);
       for (let i=0;i<n;i++) {
@@ -645,8 +559,6 @@ function buildMask(data,w,h) {
     }
   }
 
-  // Clean-up: close small gaps, fill holes, remove specks,
-  // keep the largest connected shape.
   mask = erode(dilate(mask,w,h),w,h);
   mask = fillHoles(mask,w,h);
   mask = dilate(erode(mask,w,h),w,h);
@@ -654,7 +566,6 @@ function buildMask(data,w,h) {
   return largestComponent(mask,w,h);
 }
 
-/* Chamfer distance transform: distance of each subject pixel to the edge. */
 function distanceTransform(mask,w,h) {
   const INF = 1e9;
   const d = new Float32Array(w*h);
@@ -690,7 +601,6 @@ function distanceTransform(mask,w,h) {
   return d;
 }
 
-/* Moore-neighbor boundary tracing: returns an ordered closed loop of pixels. */
 function traceBoundary(mask,w,h) {
   let sx = -1, sy = -1;
 
@@ -751,7 +661,6 @@ function loopLength(pts) {
   return len;
 }
 
-/* Evenly spaced points around a closed loop. */
 function resampleLoop(pts,count) {
   const total = loopLength(pts);
   if (!total || pts.length < 2) return pts.slice();
@@ -783,7 +692,6 @@ function resampleLoop(pts,count) {
   return out;
 }
 
-/* Circular moving average: removes pixel stair-steps from the traced path. */
 function smoothLoop(pts,passes,radius) {
   let current = pts;
 
@@ -837,7 +745,24 @@ function dominantColorFromMask(data,mask,n) {
   };
 }
 
-/* Fallback shape if an image can't be read or has no usable subject. */
+/* Starting hue for the trail, taken from the image's dominant color.
+   Grey or washed-out images get a random hue so trails still vary. */
+function colorToHue(c) {
+  const r = c.r/255, g = c.g/255, b = c.b/255;
+  const max = Math.max(r,g,b), min = Math.min(r,g,b);
+  const d = max - min;
+
+  if (max === 0 || d / max < .15) return Math.random();
+
+  let h;
+  if (max === r) h = ((g-b)/d) % 6;
+  else if (max === g) h = (b-r)/d + 2;
+  else h = (r-g)/d + 4;
+
+  h /= 6;
+  return h < 0 ? h + 1 : h;
+}
+
 function fallbackLoops() {
   const pts = [];
   for (let i=0;i<360;i++) {
@@ -845,7 +770,7 @@ function fallbackLoops() {
     const r = 1 + .12*Math.sin(a*3) + .06*Math.cos(a*5);
     pts.push([64 + Math.cos(a)*r*40, 64 + Math.sin(a)*r*50]);
   }
-  return [pts];
+  return [{pts, f:0}];
 }
 
 function loadImage(file) {
@@ -857,6 +782,8 @@ function loadImage(file) {
     img.src = url;
   });
 }
+
+const INNER_LEVELS = [.14,.28,.42,.56,.70,.84];
 
 async function extractSilhouette(file) {
   try {
@@ -880,18 +807,17 @@ async function extractSilhouette(file) {
 
     const color = dominantColorFromMask(data,mask,w*h);
 
-    // Outer outline, then nested inner contours at increasing depth.
-    const loops = [];
     const outer = traceBoundary(mask,w,h);
     if (outer.length < 12) return {color, loops:fallbackLoops()};
-    loops.push(outer);
+
+    const loops = [{pts:outer, f:0}];
 
     const dist = distanceTransform(mask,w,h);
     let maxD = 0;
     for (let i=0;i<dist.length;i++) if (dist[i] > maxD) maxD = dist[i];
 
     if (maxD >= 6) {
-      for (const level of [.3,.55,.8]) {
+      for (const level of INNER_LEVELS) {
         const levelMask = new Uint8Array(w*h);
         const cut = maxD * level;
         for (let i=0;i<w*h;i++) levelMask[i] = dist[i] >= cut ? 1 : 0;
@@ -900,7 +826,7 @@ async function extractSilhouette(file) {
         if (part.area < 12) continue;
 
         const loop = traceBoundary(part.mask,w,h);
-        if (loop.length >= 10) loops.push(loop);
+        if (loop.length >= 10) loops.push({pts:loop, f:level});
       }
     }
 
@@ -912,32 +838,40 @@ async function extractSilhouette(file) {
   }
 }
 
-/* Convert traced loops into point-cloud buffers for the light drawing. */
+/* -------------------------------------------------------
+   3D LIGHT SCULPTURE DATA
 
-const LOOP_TIMING = [
-  [0.00,0.60],
-  [0.20,0.75],
-  [0.40,0.90],
-  [0.55,1.00]
-];
+   The silhouette is built as a volume so the orbiting camera
+   has something to travel around:
+   - the outer outline is stacked in a few depth layers (the rim)
+   - each inner contour is placed in front of and behind the
+     rim, bulging outward toward the middle like a pillow
+------------------------------------------------------- */
 
-const SILHOUETTE_SIZE = 9.0;
+const RIM_LAYERS = [-.6,-.3,0,.3,.6];
+const PILLOW_HEIGHT = 1.5;
+
+function pillowHeight(f) {
+  return PILLOW_HEIGHT * Math.sqrt(Math.max(0, 1 - (1-f)*(1-f)));
+}
 
 function buildShapeData(loops) {
-  const outerRaw = loops[0];
+  const outerRaw = loops[0].pts;
   const outerLen = loopLength(outerRaw);
 
   const prepared = loops.map((loop,li) => {
     const count = li === 0
       ? OUTER_POINTS
-      : Math.max(50, Math.min(OUTER_POINTS, Math.round(OUTER_POINTS * loopLength(loop) / outerLen)));
+      : Math.max(80, Math.min(OUTER_POINTS, Math.round(OUTER_POINTS * loopLength(loop.pts) / outerLen)));
 
-    return smoothLoop(resampleLoop(loop,count), 2, 2);
+    return {
+      f: loop.f,
+      pts: smoothLoop(resampleLoop(loop.pts,count), 2, 2)
+    };
   });
 
-  // Normalize against the outer outline so inner contours stay aligned.
   let minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity;
-  for (const p of prepared[0]) {
+  for (const p of prepared[0].pts) {
     if (p[0] < minX) minX = p[0];
     if (p[0] > maxX) maxX = p[0];
     if (p[1] < minY) minY = p[1];
@@ -952,17 +886,30 @@ function buildShapeData(loops) {
   const orders = [];
   const sizes = [];
 
+  const total = prepared.length;
+
   prepared.forEach((loop,li) => {
-    const [start,end] = LOOP_TIMING[Math.min(li, LOOP_TIMING.length-1)];
+    // Loops are drawn one after another along their own path.
+    const start = (li / total) * .45;
+    const end = start + .55;
 
-    for (let i=0;i<loop.length;i++) {
-      const x = (loop[i][0] - cx) * scale;
-      const y = -(loop[i][1] - cy) * scale;
-      const z = -li*.08 + Math.sin(i*.07 + li)*.04;
+    const depths = li === 0
+      ? RIM_LAYERS
+      : [-pillowHeight(loop.f), pillowHeight(loop.f)];
 
-      positions.push(x,y,z);
-      orders.push(start + (i / loop.length) * (end - start));
-      sizes.push(li === 0 ? 1.1 + Math.random()*.9 : .8 + Math.random()*.8);
+    for (const z of depths) {
+      for (let i=0;i<loop.pts.length;i++) {
+        const x = (loop.pts[i][0] - cx) * scale;
+        const y = -(loop.pts[i][1] - cy) * scale;
+
+        positions.push(x,y,z);
+
+        const t = i / loop.pts.length;
+        orders.push(start + t * (end - start));
+
+        // World-space point size.
+        sizes.push(li === 0 ? .085 + Math.random()*.06 : .065 + Math.random()*.05);
+      }
     }
   });
 
@@ -979,9 +926,8 @@ async function prepareSilhouettes() {
     const result = await extractSilhouette(imageFiles[i]);
     const data = buildShapeData(result.loops);
 
-    shapes.push({color:result.color, data});
+    shapes.push({color:result.color, hue:colorToHue(result.color), data});
 
-    // Let the browser paint the status text between images.
     await new Promise(requestAnimationFrame);
   }
 }
@@ -992,35 +938,66 @@ async function prepareSilhouettes() {
 
 let renderer, scene, camera, clock;
 let equalizer = [];
-let equalizerGroup;
+let rings = [];
 let backgroundParticles;
 let sculptures = [];
 
-const DRAW_TIME = 2.0;
-const TRAIL_TIME = 7.0;
-const TOTAL_CYCLE = DRAW_TIME + TRAIL_TIME;
-
-let visualTime = 0;     // advances only while music plays
+let visualTime = 0;      // advances only while music plays
 let nextSpawn = 0;
-let reveal = 0;         // equalizer fade-in once everything is ready
+let reveal = 0;
+let orbitAngle = 0;
+let camDist = 20;
+let currentHue = .1;
+let started = false;
+
+const TAN_HALF_FOV = Math.tan((FOV/2) * Math.PI/180);
+const BASE_Y = -SILHOUETTE_SIZE/2 - .6;
+const LOOK_AT = new THREE.Vector3(0,-.4,0);
+
+// Uniforms shared by every sculpture so audio data is set once per frame.
+const shared = {
+  uTime:{value:0},
+  uAudio:{value:0},
+  uSub:{value:0},
+  uBass:{value:0},
+  uLowMid:{value:0},
+  uTreble:{value:0},
+  uPxScale:{value:1000}
+};
+
+function computeCameraDistance() {
+  const aspect = window.innerWidth / window.innerHeight;
+
+  // Fit the whole equalizer ring in view, portrait or landscape.
+  const needW = (RING_RADIUS + 1.6) * 2;
+  const needH = SILHOUETTE_SIZE + 4.5;
+
+  const distW = needW / (2 * TAN_HALF_FOV * aspect);
+  const distH = needH / (2 * TAN_HALF_FOV);
+
+  camDist = Math.max(distW, distH);
+}
+
+function updatePixelScale() {
+  const size = renderer.getDrawingBufferSize(new THREE.Vector2());
+  shared.uPxScale.value = size.y / (2 * TAN_HALF_FOV);
+}
 
 function initScene() {
   scene = new THREE.Scene();
-  scene.background = new THREE.Color(0x030303);
-  scene.fog = new THREE.FogExp2(0x030303, .025);
+  scene.background = new THREE.Color(0x020202);
 
   camera = new THREE.PerspectiveCamera(
-    48,
+    FOV,
     window.innerWidth / window.innerHeight,
     .1,
-    150
+    250
   );
-  camera.position.set(0, 2.5, 18);
-  camera.lookAt(0,0,0);
 
   renderer = new THREE.WebGLRenderer({
     antialias:true,
-    alpha:false
+    alpha:false,
+    powerPreference:"high-performance"
   });
 
   renderer.setPixelRatio(Math.min(window.devicePixelRatio,2));
@@ -1030,80 +1007,83 @@ function initScene() {
 
   clock = new THREE.Clock();
 
-  createCentralEqualizer();
+  computeCameraDistance();
+  updatePixelScale();
+
+  createCylinderEqualizer();
   createBackground();
 
   window.addEventListener("resize", onResize);
+  document.addEventListener("fullscreenchange", onResize);
 }
 
-function createCentralEqualizer() {
-  const count = 96;
-  equalizerGroup = new THREE.Group();
+/* Equalizer: a ring of bars standing around the silhouette.
+   The camera orbits through the whole thing. */
+function createCylinderEqualizer() {
+  for (let i=0;i<BAR_COUNT;i++) {
+    const angle = (i/BAR_COUNT) * Math.PI * 2 + Math.PI/2;
 
-  for (let i=0;i<count;i++) {
-    const angle = (i/count) * Math.PI * 2;
-    const geometry = new THREE.BoxGeometry(.075,.1,.075);
+    const geometry = new THREE.BoxGeometry(.15,1,.15);
+    geometry.translate(0,.5,0);   // grow upward from the base
+
     const material = new THREE.MeshBasicMaterial({
       color:0xd5b46b,
       transparent:true,
-      opacity:.8
+      opacity:.85
     });
 
     const bar = new THREE.Mesh(geometry,material);
-    const radius = 2.0;
-
     bar.position.set(
-      Math.cos(angle)*radius,
-      Math.sin(angle)*radius,
-      0
+      Math.cos(angle)*RING_RADIUS,
+      BASE_Y,
+      Math.sin(angle)*RING_RADIUS
     );
 
-    bar.rotation.z = angle;
-    bar.userData.angle = angle;
-    bar.userData.baseRadius = radius;
-
-    equalizerGroup.add(bar);
+    scene.add(bar);
     equalizer.push(bar);
   }
 
-  scene.add(equalizerGroup);
+  const makeRing = (radius, thickness, opacity) => {
+    const ring = new THREE.Mesh(
+      new THREE.TorusGeometry(radius,thickness,8,200),
+      new THREE.MeshBasicMaterial({color:0x80652e,transparent:true,opacity})
+    );
+    ring.rotation.x = Math.PI/2;
+    ring.position.y = BASE_Y;
+    ring.userData.baseOpacity = opacity;
+    scene.add(ring);
+    rings.push(ring);
+  };
 
-  const ring = new THREE.Mesh(
-    new THREE.TorusGeometry(2.05,.012,8,160),
-    new THREE.MeshBasicMaterial({color:0x80652e,transparent:true,opacity:.6})
-  );
-  ring.userData.baseOpacity = .6;
-  equalizerGroup.add(ring);
-
-  const innerRing = new THREE.Mesh(
-    new THREE.TorusGeometry(1.7,.006,8,160),
-    new THREE.MeshBasicMaterial({color:0x594722,transparent:true,opacity:.4})
-  );
-  innerRing.userData.baseOpacity = .4;
-  equalizerGroup.add(innerRing);
+  makeRing(RING_RADIUS,.025,.75);
+  makeRing(RING_RADIUS + .45,.012,.4);
+  makeRing(RING_RADIUS - .45,.012,.4);
 }
 
 function createBackground() {
-  const count = 1800;
+  const count = 6000;
   const positions = new Float32Array(count*3);
 
   for (let i=0;i<count;i++) {
-    positions[i*3] = (Math.random()-.5)*55;
-    positions[i*3+1] = (Math.random()-.5)*35;
-    positions[i*3+2] = (Math.random()-.5)*35;
+    // Shell around the scene so the orbit passes through depth.
+    const radius = 16 + Math.random()*34;
+    const theta = Math.random()*Math.PI*2;
+    const phi = Math.acos(2*Math.random()-1);
+
+    positions[i*3] = radius*Math.sin(phi)*Math.cos(theta);
+    positions[i*3+1] = radius*Math.cos(phi)*.7;
+    positions[i*3+2] = radius*Math.sin(phi)*Math.sin(theta);
   }
 
   const geometry = new THREE.BufferGeometry();
-  geometry.setAttribute(
-    "position",
-    new THREE.BufferAttribute(positions,3)
-  );
+  geometry.setAttribute("position", new THREE.BufferAttribute(positions,3));
 
   const material = new THREE.PointsMaterial({
     color:0x806b43,
-    size:.025,
+    size:.07,
     transparent:true,
-    opacity:.45
+    opacity:.5,
+    depthWrite:false
   });
 
   backgroundParticles = new THREE.Points(geometry,material);
@@ -1116,70 +1096,106 @@ function onResize() {
   camera.aspect = window.innerWidth / window.innerHeight;
   camera.updateProjectionMatrix();
   renderer.setSize(window.innerWidth,window.innerHeight);
+
+  computeCameraDistance();
+  updatePixelScale();
 }
 
 /* -------------------------------------------------------
-   LIGHT SILHOUETTE SHADER
+   LIGHT TRAIL SHADER
 
-   Each point appears at its assigned drawing time along
-   the traced path. A bright "pen head" runs at the leading
-   edge of the drawing. The finished drawing fades out over
-   seven seconds.
+   Every point knows when the pen reaches it (aOrder).
+   Its age since then drives:
+   - fade (earliest parts of the drawing fade first)
+   - hue shift (the trail slides through the spectrum)
+   - a bright white-hot head while it is being drawn
+   Audio deformation runs on the GPU so tens of thousands
+   of particles stay smooth on a phone.
 ------------------------------------------------------- */
 
 const vertexShader = `
   attribute float aOrder;
   attribute float aSize;
 
-  uniform float uProgress;
-  uniform float uFade;
+  uniform float uAge;
+  uniform float uHue;
+  uniform float uDraw;
+  uniform float uTrail;
+  uniform float uTime;
   uniform float uAudio;
-  uniform float uPixel;
+  uniform float uSub;
+  uniform float uBass;
+  uniform float uLowMid;
+  uniform float uTreble;
+  uniform float uPxScale;
 
   varying float vAlpha;
   varying float vHead;
+  varying vec3 vColor;
+
+  vec3 hsv2rgb(vec3 c) {
+    vec4 K = vec4(1.0, 2.0/3.0, 1.0/3.0, 3.0);
+    vec3 p = abs(fract(c.xxx + K.xyz) * 6.0 - K.www);
+    return c.z * mix(K.xxx, clamp(p - K.xxx, 0.0, 1.0), c.y);
+  }
 
   void main() {
-    if (aOrder > uProgress) {
+    float pointAge = uAge - aOrder * uDraw;
+
+    if (pointAge < 0.0) {
       gl_Position = vec4(2.0,2.0,2.0,1.0);
       gl_PointSize = 0.0;
       vAlpha = 0.0;
       vHead = 0.0;
+      vColor = vec3(0.0);
       return;
     }
 
-    vec4 mvPosition = modelViewMatrix * vec4(position,1.0);
+    float life = clamp(pointAge / uTrail, 0.0, 1.0);
+    float head = 1.0 - clamp(pointAge * 5.0, 0.0, 1.0);
 
-    float head = 1.0 - clamp((uProgress - aOrder) * 7.0, 0.0, 1.0);
-    if (uProgress >= 1.0) head = 0.0;
+    vec3 p = position;
 
-    float pulse = 1.0 + uAudio * .8 + head * .9;
-    gl_PointSize = aSize * pulse * uPixel * (80.0 / -mvPosition.z);
+    // Audio-driven ripple.
+    p.x += sin(uTime*2.2 + position.x*2.1 + position.y*1.7) * uLowMid * .16;
+    p.y += sin(uTime*4.0 + aOrder*60.0) * uTreble * .08;
+    p.z += sin(uTime*1.5 + position.x*2.0) * uBass * .22;
 
-    vAlpha = uFade;
+    // Bass breathes the whole shape; the trail drifts outward as it ages.
+    p *= 1.0 + uSub*.10 + uBass*.06 + life*.10;
+
+    vec4 mvPosition = modelViewMatrix * vec4(p,1.0);
+
+    float pulse = 1.0 + uAudio*.7 + head*1.1;
+    gl_PointSize = aSize * pulse * uPxScale / -mvPosition.z;
+
+    float hue = fract(uHue + aOrder*.22 + pointAge*.10 + uTime*.03);
+    vec3 color = hsv2rgb(vec3(hue, .82 - head*.35, 1.0));
+
+    vColor = color;
     vHead = head;
+    vAlpha = pow(1.0 - life, 1.25);
 
     gl_Position = projectionMatrix * mvPosition;
   }
 `;
 
 const fragmentShader = `
-  uniform vec3 uColor;
   varying float vAlpha;
   varying float vHead;
+  varying vec3 vColor;
 
   void main() {
     vec2 centered = gl_PointCoord - vec2(.5);
-    float distanceFromCenter = length(centered);
+    float d = length(centered);
 
-    float core = 1.0 - smoothstep(.02,.22,distanceFromCenter);
-    float glow = 1.0 - smoothstep(.08,.5,distanceFromCenter);
+    float core = 1.0 - smoothstep(.02,.22,d);
+    float glow = 1.0 - smoothstep(.08,.5,d);
 
-    float alpha = (core*.9 + glow*.35) * vAlpha;
+    float alpha = (core*.55 + glow*.28) * vAlpha;
+    if (alpha < .012) discard;
 
-    if (alpha < .015) discard;
-
-    vec3 color = uColor * (1.0 + glow*1.8 + vHead*1.6);
+    vec3 color = vColor * (1.0 + glow*.9 + vHead*1.2);
     gl_FragColor = vec4(color,alpha);
   }
 `;
@@ -1190,39 +1206,29 @@ const fragmentShader = `
 
 function createSculpture(shape) {
   const data = shape.data;
-  const color = shape.color;
 
   const geometry = new THREE.BufferGeometry();
 
-  const positions = new Float32Array(data.positions);
   geometry.setAttribute(
     "position",
-    new THREE.BufferAttribute(new Float32Array(positions),3)
+    new THREE.BufferAttribute(new Float32Array(data.positions),3)
   );
-
   geometry.setAttribute(
     "aOrder",
     new THREE.Float32BufferAttribute(data.orders,1)
   );
-
   geometry.setAttribute(
     "aSize",
     new THREE.Float32BufferAttribute(data.sizes,1)
   );
 
-  const normalizedColor = new THREE.Color(
-    color.r/255,
-    color.g/255,
-    color.b/255
-  );
-
   const material = new THREE.ShaderMaterial({
     uniforms: {
-      uProgress:{value:0},
-      uFade:{value:1},
-      uAudio:{value:0},
-      uPixel:{value:renderer.getPixelRatio()},
-      uColor:{value:normalizedColor}
+      ...shared,
+      uAge:{value:0},
+      uHue:{value:shape.hue},
+      uDraw:{value:DRAW_TIME},
+      uTrail:{value:TRAIL_TIME}
     },
     vertexShader,
     fragmentShader,
@@ -1237,25 +1243,17 @@ function createSculpture(shape) {
   const group = new THREE.Group();
   group.add(points);
 
-  // Centered behind the equalizer ring, so the ring frames the silhouette.
-  group.position.set(0,0,-3);
-
   group.userData = {
     born:visualTime,
-    phase:Math.random()*Math.PI*2,
     geometry,
     material,
-    basePositions:positions
+    hue:shape.hue
   };
 
   scene.add(group);
   sculptures.push(group);
 
-  colorLabel.textContent =
-    "RGB " + color.r + " / " + color.g + " / " + color.b;
-
-  visualColor.style.background =
-    "rgb(" + color.r + "," + color.g + "," + color.b + ")";
+  currentHue = shape.hue;
 }
 
 function removeSculpture(group) {
@@ -1284,103 +1282,66 @@ function spawnNextSculpture() {
    UPDATE VISUALS
 ------------------------------------------------------- */
 
-function updateEqualizer() {
-  const energy = bands.reduce((sum,value)=>sum+value,0)/6;
+const tmpColor = new THREE.Color();
 
+function updateEqualizer(time) {
   for (let i=0;i<equalizer.length;i++) {
     const bar = equalizer[i];
-    const angle = bar.userData.angle;
+    const level = barLevels[i];
 
-    const localBand = bands[i % 6];
-    const height = .08 + localBand*2.4 + energy*.25;
+    const height = .1 + Math.pow(level,1.5) * 7.5;
+    bar.scale.y = Math.max(.1,height) * reveal;
 
-    bar.scale.y = Math.max(.08,height);
-    bar.position.x = Math.cos(angle)*(2.0 + height*.22);
-    bar.position.y = Math.sin(angle)*(2.0 + height*.22);
-
-    bar.material.opacity = (.45 + localBand*.55) * reveal;
+    // Bars take on the current drawing's hue and drift with the trail.
+    const hue = (currentHue + (i/BAR_COUNT)*.25 + time*.04) % 1;
+    tmpColor.setHSL(hue, .75, .45 + level*.25);
+    bar.material.color.copy(tmpColor);
+    bar.material.opacity = (.5 + level*.5) * reveal;
   }
 
-  for (const child of equalizerGroup.children) {
-    if (child.userData.baseOpacity) {
-      child.material.opacity = child.userData.baseOpacity * reveal;
-    }
+  for (const ring of rings) {
+    tmpColor.setHSL((currentHue + time*.04) % 1, .5, .35);
+    ring.material.color.copy(tmpColor);
+    ring.material.opacity = ring.userData.baseOpacity * reveal;
   }
 }
 
-function updateSculptures(time) {
-  const audioEnergy = bands.reduce((sum,value)=>sum+value,0)/6;
+function updateSculptures() {
+  const energy = bands.reduce((sum,value)=>sum+value,0)/6;
 
-  const subBass = bands[0];
-  const bass = bands[1];
-  const lowMid = bands[2];
-  const mid = bands[3];
-  const highMid = bands[4];
-  const treble = bands[5];
+  shared.uTime.value = clock.elapsedTime;
+  shared.uAudio.value = energy;
+  shared.uSub.value = bands[0];
+  shared.uBass.value = bands[1];
+  shared.uLowMid.value = bands[2];
+  shared.uTreble.value = bands[5];
 
   for (const group of [...sculptures]) {
     const data = group.userData;
     const age = visualTime - data.born;
 
-    const progress = Math.min(1,age/DRAW_TIME);
-
-    // Complete at 2 seconds, then fade away over the next 7.
-    let fade = 1;
-    if (age > DRAW_TIME) fade = 1 - ((age-DRAW_TIME)/TRAIL_TIME);
-    fade = Math.max(0,Math.min(1,fade));
-
-    const material = data.material;
-
-    material.uniforms.uProgress.value = progress;
-    material.uniforms.uFade.value = fade;
-    material.uniforms.uAudio.value = audioEnergy;
-
-    // Keep the silhouette upright and readable; let the music sway it.
-    group.rotation.z = Math.sin(time*.3 + data.phase)*.04 + (mid-.2)*.03;
-    group.rotation.x = Math.sin(time*.45 + data.phase)*.08 + lowMid*.06;
-    group.rotation.y = Math.cos(time*.35 + data.phase)*.10 + highMid*.06;
-
-    const expansion = 1 + subBass*.12 + bass*.08;
-    group.scale.setScalar(expansion);
-
-    // Per-point deformation driven by the frequency bands.
-    const attribute = data.geometry.attributes.position;
-    const base = data.basePositions;
-
-    for (let i=0;i<attribute.count;i++) {
-      const ix = i*3;
-
-      const x = base[ix];
-      const y = base[ix+1];
-      const z = base[ix+2];
-
-      const wave = Math.sin(time*2.2 + x*2.1 + y*1.7) * lowMid*.07;
-      const ripple = Math.sin(time*4.0 + i*.025) * treble*.035;
-
-      attribute.array[ix] = x + wave;
-      attribute.array[ix+1] = y + ripple;
-      attribute.array[ix+2] = z + Math.sin(time*1.5 + x*2)*bass*.12;
-    }
-
-    attribute.needsUpdate = true;
+    data.material.uniforms.uAge.value = age;
 
     if (age >= TOTAL_CYCLE) removeSculpture(group);
   }
-
-  cycleLabel.textContent =
-    sculptures.length
-      ? "LIGHT DRAWING / " + sculptures.length + " ACTIVE"
-      : (player.paused ? "PAUSED" : "WAITING FOR NEXT DRAWING");
 }
 
-function updateCamera(time) {
+function updateCamera(dt,time) {
   const energy = bands.reduce((sum,value)=>sum+value,0)/6;
 
-  camera.position.x = Math.sin(time*.12)*.35;
-  camera.position.y = 2.5 + Math.cos(time*.15)*.2;
-  camera.position.z = 18 - energy*.8;
+  // Continuous orbit around the drawing, a little faster on loud passages.
+  orbitAngle += dt * (.22 + energy*.5);
 
-  camera.lookAt(0,0,0);
+  const elevation = .2 + Math.sin(time*.17)*.17;
+  const dist = camDist - energy*1.1;
+
+  camera.position.set(
+    Math.sin(orbitAngle) * Math.cos(elevation) * dist,
+    LOOK_AT.y + Math.sin(elevation) * dist,
+    Math.cos(orbitAngle) * Math.cos(elevation) * dist
+  );
+
+  camera.lookAt(LOOK_AT);
 }
 
 function animate() {
@@ -1393,11 +1354,12 @@ function animate() {
 
   const playing = !player.paused && !player.ended;
 
-  // Drawing is driven by the music: the clock only advances while
-  // audio plays, and nothing is drawn until the uploads are processed.
+  reveal = Math.min(1, reveal + dt*.7);
+
+  // Drawing is driven by the music: the drawing clock only runs while
+  // audio plays, and nothing is drawn until playback starts.
   if (playing) {
     visualTime += dt;
-    reveal = Math.min(1, reveal + dt*.8);
 
     if (visualTime >= nextSpawn) {
       spawnNextSculpture();
@@ -1406,91 +1368,103 @@ function animate() {
   }
 
   updateAudioBands();
-  updateEqualizer();
-  updateSculptures(time);
-  updateCamera(time);
+  updateEqualizer(time);
+  updateSculptures();
+  updateCamera(dt,time);
 
   if (backgroundParticles) {
-    backgroundParticles.rotation.y = time*.008;
-    backgroundParticles.rotation.x = Math.sin(time*.05)*.03;
+    backgroundParticles.material.color.setHSL((currentHue + time*.02) % 1, .45, .5);
   }
 
   renderer.render(scene,camera);
 }
 
 /* -------------------------------------------------------
-   PLAYBACK CONTROL
+   PLAYBACK / TAP CONTROLS (invisible)
+
+   Double-tap: pause. Tap while paused: play.
 ------------------------------------------------------- */
 
-function formatTime(seconds) {
-  if (!Number.isFinite(seconds)) return "00:00";
+let lastTap = 0;
 
-  const mins = Math.floor(seconds/60);
-  const secs = Math.floor(seconds%60);
+app.addEventListener("pointerup", async () => {
+  const now = performance.now();
 
-  return String(mins).padStart(2,"0") + ":" +
-         String(secs).padStart(2,"0");
-}
-
-function updatePlaybackUI() {
-  if (!player.duration || !Number.isFinite(player.duration)) return;
-
-  const percent = (player.currentTime/player.duration)*100;
-
-  progressBar.value = percent;
-  timeDisplay.textContent =
-    formatTime(player.currentTime) + " / " +
-    formatTime(player.duration);
-}
-
-player.addEventListener("timeupdate",updatePlaybackUI);
-
-progressBar.addEventListener("input",() => {
-  if (player.duration) {
-    player.currentTime =
-      (Number(progressBar.value)/100)*player.duration;
-  }
-});
-
-document.getElementById("playPause").addEventListener("click",async () => {
   if (player.paused) {
-    await initializeAudio();
-    await player.play();
-    document.getElementById("playPause").textContent = "PAUSE";
-  } else {
+    try {
+      await initializeAudio();
+      await player.play();
+    } catch (error) {
+      console.warn(error);
+    }
+    lastTap = 0;
+    return;
+  }
+
+  if (now - lastTap < 350) {
     player.pause();
-    document.getElementById("playPause").textContent = "PLAY";
-  }
-});
-
-document.getElementById("restart").addEventListener("click",async () => {
-  player.currentTime = 0;
-  clearSculptures();
-  nextSpawn = visualTime;
-  await initializeAudio();
-  await player.play();
-  document.getElementById("playPause").textContent = "PAUSE";
-});
-
-document.getElementById("fullScreen").addEventListener("click",() => {
-  if (!document.fullscreenElement) {
-    document.documentElement.requestFullscreen?.();
+    lastTap = 0;
   } else {
-    document.exitFullscreen?.();
+    lastTap = now;
   }
 });
 
-player.addEventListener("ended",() => {
-  document.getElementById("playPause").textContent = "PLAY";
+app.addEventListener("contextmenu", event => event.preventDefault());
+
+/* -------------------------------------------------------
+   FULL SCREEN / WAKE LOCK
+------------------------------------------------------- */
+
+function enterFullscreen() {
+  const el = document.documentElement;
+  const request = el.requestFullscreen || el.webkitRequestFullscreen;
+
+  if (request) {
+    try {
+      const result = request.call(el, {navigationUI:"hide"});
+      if (result && result.catch) result.catch(() => {});
+    } catch (error) { /* not supported (e.g. iPhone Safari) */ }
+  }
+}
+
+let wakeLock = null;
+
+async function keepScreenAwake() {
+  try {
+    if (navigator.wakeLock) wakeLock = await navigator.wakeLock.request("screen");
+  } catch (error) { /* ignore */ }
+}
+
+document.addEventListener("visibilitychange", () => {
+  if (document.visibilityState === "visible" && started) keepScreenAwake();
 });
 
 /* -------------------------------------------------------
    LAUNCH
 
-   Order matters: silhouettes are fully extracted first,
-   then the scene is built, then audio starts. The equalizer
-   fades in and the first drawing begins only once music plays.
+   1. Tap INITIALIZE: go full screen and unlock audio right away
+      (browsers only allow this inside the tap).
+   2. Extract silhouettes from every image.
+   3. Build the scene: only the idle equalizer ring appears.
+   4. After a short moment the music starts and the equalizer
+      begins drawing the silhouettes.
 ------------------------------------------------------- */
+
+async function unlockAudio() {
+  try {
+    await initializeAudio();
+
+    player.src = URL.createObjectURL(audioFile);
+    player.muted = true;
+    await player.play();
+    player.pause();
+    player.currentTime = 0;
+    player.muted = false;
+  } catch (error) {
+    player.muted = false;
+    console.warn("Audio unlock failed", error);
+  }
+}
 
 launchButton.addEventListener("click",async () => {
   if (!audioFile || !imageFiles.length) return;
@@ -1498,27 +1472,34 @@ launchButton.addEventListener("click",async () => {
   launchButton.disabled = true;
   launchButton.textContent = "PREPARING SILHOUETTES...";
 
+  enterFullscreen();
+  keepScreenAwake();
+
   try {
+    await unlockAudio();
     await prepareSilhouettes();
 
-    player.src = URL.createObjectURL(audioFile);
-    trackName.textContent = audioFile.name;
-
-    app.style.display = "block";
     document.getElementById("setup").style.display = "none";
+    app.style.display = "block";
 
     visualTime = 0;
     nextSpawn = 0;
     reveal = 0;
     imageIndex = 0;
+    started = true;
 
     initScene();
     animate();
 
-    await initializeAudio();
-    await player.play();
-
-    document.getElementById("playPause").textContent = "PAUSE";
+    setTimeout(async () => {
+      try {
+        await initializeAudio();
+        await player.play();
+      } catch (error) {
+        // If the browser blocks autoplay, one tap starts it.
+        console.warn(error);
+      }
+    }, START_DELAY_MS);
 
   } catch (error) {
     console.error(error);
