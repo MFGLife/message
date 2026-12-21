@@ -42,15 +42,20 @@ audioInput.addEventListener('change',()=>{audioFile=audioInput.files[0]||null;up
 folderInput.addEventListener('change',()=>{imageFiles=Array.from(folderInput.files).filter(f=>supportedImage.test(f.name)).sort((a,b)=>a.name.localeCompare(b.name));updateAssetStatus();});
 function updateAssetStatus(){const a=audioFile?audioFile.name:'Audio not selected';const i=imageFiles.length?imageFiles.length+' image files found':'No image files found';assetStatus.textContent=a+' / '+i;launchButton.disabled=!(audioFile&&imageFiles.length);}
 
-/* Audio analysis with tighter trigger sensitivity & slower spike decay. */
+/* Audio analysis with distinct color & behavior profiles per band. */
 let audioContext=null,analyser=null,audioSource=null,frequencyData=null,audioReady=false,hasPlayed=false;
 const BAND_COUNT=6;
 const bands=new Float32Array(BAND_COUNT);
 const bandAvg=new Float32Array(BAND_COUNT);
 const bandSpike=new Float32Array(BAND_COUNT);
+const bandShare=new Float32Array(BAND_COUNT); // live population weight per band
 const bandRanges=[[20,60],[60,250],[250,500],[500,2000],[2000,6000],[6000,16000]];
-// Bold per-band hue offsets for clear visual separation on bass, mid, and treble hits
-const bandHueOffsets=[0.0, 0.14, 0.30, 0.48, 0.66, 0.82];
+
+// Locked, distinct color identities per frequency level:
+// 0 Sub-Bass: Deep Crimson (0.00)   1 Bass: Amber/Orange (0.08)
+// 2 Low-Mid:  Gold/Yellow (0.16)    3 Mid:  Emerald Green (0.38)
+// 4 High-Mid: Cyan (0.54)           5 Treble: Violet/Magenta (0.78)
+const bandBaseHues=[0.00, 0.08, 0.16, 0.38, 0.54, 0.78];
 let bassPrevious=0;
 
 async function initializeAudio(){
@@ -74,11 +79,13 @@ function updateAudio(dt){
     for(let i=0;i<BAND_COUNT;i++){
       bands[i]*=.95;
       bandSpike[i]*=.94;
+      bandShare[i]=1/BAND_COUNT;
     }
     return;
   }
   analyser.getByteFrequencyData(frequencyData);
   const nyquist=audioContext.sampleRate/2,binHz=nyquist/frequencyData.length;
+  let totalWeight=0;
   for(let b=0;b<BAND_COUNT;b++){
     let lo=Math.max(0,Math.floor(bandRanges[b][0]/binHz));
     let hi=Math.min(frequencyData.length-1,Math.ceil(bandRanges[b][1]/binHz));
@@ -94,8 +101,15 @@ function updateAudio(dt){
     if(rise>0.035 && v>0.08){
       bandSpike[b]=Math.min(1.6, bandSpike[b] + rise*6.2);
     }
-    // Slower decay so EQ surges read clearly
     bandSpike[b]*=Math.exp(-dt*2.6);
+
+    // Weight each band's share of the flock by live loudness + slight baseline floor
+    const w=Math.pow(bands[b] + bandSpike[b]*0.35 + 0.06, 1.35);
+    bandShare[b]=w;
+    totalWeight+=w;
+  }
+  for(let b=0;b<BAND_COUNT;b++){
+    bandShare[b]/=Math.max(0.0001, totalWeight);
   }
 
   const kick=bands[1]+bands[0]*.65,rise=kick-bassPrevious;
@@ -188,10 +202,9 @@ async function prepareSilhouettes(){
 
 /* -----------------------------------------------------------------------
    Murmuration Renderer:
-   - 3D Instanced Winged Starling Darts (shrunk 75% to 0.25x scale)
-   - Spatial EQ band grouping (entire zones surge & flash together)
-   - NormalBlending on darts for bold color; AdditiveBlending on ribbons
-   - ACES Filmic Tone Mapping + Depth Atmospheric Falloff
+   - Song-driven dynamic population per frequency band (more bass -> more bass birds)
+   - Distinct locked color & flight physics per band
+   - Zoomed-out auto-framing camera so the flock never leaves the screen
 ----------------------------------------------------------------------- */
 const MOBILE=Math.min(innerWidth,innerHeight)<700 || /Android|iPhone|iPad|iPod/i.test(navigator.userAgent);
 const COUNT=MOBILE?3000:5500;
@@ -200,8 +213,9 @@ const DURATIONS=[5.0,2.2,4.2,2.0];
 let phase=PHASE.FREE,phaseTime=0,flockTime=0,simulationStarted=false;
 let renderer,scene,camera,clock;
 let dartMesh,ribbonMesh,ribbonGeo,ribbonPos,ribbonCol,ribbonAlpha;
-let pos,vel,targets,targetIndex,particleHue,locked,particleBand;
+let pos,vel,targets,targetIndex,particleHue,locked,particleBand,particleRank;
 let hueNow=.1,hueGoal=.1,beatEnergy=0,lastKick=0;
+let flockSpreadRadius=12,smoothDist=34;
 const look=new THREE.Vector3(),lookSmooth=new THREE.Vector3();
 
 const dummy=new THREE.Object3D();
@@ -211,13 +225,21 @@ const tmpTarget=new THREE.Vector3();
 const tmpColor=new THREE.Color();
 const upVec=new THREE.Vector3(0,1,0);
 
-/* Assign EQ bands spatially across the silhouette/flock so entire zones react together */
-function assignSpatialBands(){
+/* Dynamically reassign starlings to bands according to the current song's spectrum */
+function updateBandPopulation(){
+  let c0=bandShare[0];
+  let c1=c0+bandShare[1];
+  let c2=c1+bandShare[2];
+  let c3=c2+bandShare[3];
+  let c4=c3+bandShare[4];
   for(let i=0;i<COUNT;i++){
-    const tx=targets[i*3];
-    // Horizontal slice from left edge (-4.25) to right edge (+4.25)
-    const norm=Math.max(0,Math.min(0.9999,(tx + 4.25)/8.5));
-    particleBand[i]=Math.floor(norm*BAND_COUNT);
+    const r=particleRank[i];
+    if(r<c0)particleBand[i]=0;
+    else if(r<c1)particleBand[i]=1;
+    else if(r<c2)particleBand[i]=2;
+    else if(r<c3)particleBand[i]=3;
+    else if(r<c4)particleBand[i]=4;
+    else particleBand[i]=5;
   }
 }
 
@@ -250,7 +272,7 @@ function createStarlingGeometry(){
 function initScene(){
   scene=new THREE.Scene();
   scene.background=new THREE.Color(0x000000);
-  camera=new THREE.PerspectiveCamera(48,innerWidth/innerHeight,.1,300);
+  camera=new THREE.PerspectiveCamera(48,innerWidth/innerHeight,.1,500);
 
   renderer=new THREE.WebGLRenderer({
     antialias:!MOBILE,
@@ -261,7 +283,7 @@ function initScene(){
   renderer.setSize(innerWidth,innerHeight);
   renderer.outputColorSpace=THREE.SRGBColorSpace;
   renderer.toneMapping=THREE.ACESFilmicToneMapping;
-  renderer.toneMappingExposure=1.18;
+  renderer.toneMappingExposure=1.22;
   sceneHolder.appendChild(renderer.domElement);
   clock=new THREE.Clock();
 
@@ -270,6 +292,7 @@ function initScene(){
   particleHue=new Float32Array(COUNT);
   locked=new Uint8Array(COUNT);
   particleBand=new Uint8Array(COUNT);
+  particleRank=new Float32Array(COUNT);
 
   for(let i=0;i<COUNT;i++){
     const a=Math.random()*Math.PI*2,z=Math.random()*2-1,r=Math.cbrt(Math.random())*10,s=Math.sqrt(1-z*z);
@@ -281,19 +304,20 @@ function initScene(){
     vel[i*3+2]=(Math.random()-.5)*.8;
     particleHue[i]=Math.random();
     locked[i]=Math.random()<.75?1:0;
+    // Fixed spatial/random rank in [0,1) so bands grow/shrink smoothly without flickering
+    particleRank[i]=i/COUNT;
   }
 
   targets=makeTargets(shapes[0]);
-  assignSpatialBands();
   targetIndex=0;
 
-  // 1. 3D winged darts using NormalBlending so overlapping birds keep rich color
+  // 1. 3D winged darts (75% smaller) with NormalBlending so band colors stay distinct
   const dartGeo=createStarlingGeometry();
   const dartMat=new THREE.MeshBasicMaterial({
     color:0xffffff,
     side:THREE.DoubleSide,
     transparent:true,
-    opacity:0.95,
+    opacity:0.96,
     depthWrite:false,
     blending:THREE.NormalBlending
   });
@@ -305,7 +329,7 @@ function initScene(){
       '#include <project_vertex>',
       `#include <project_vertex>
        float camDist = -mvPosition.z;
-       vDepthFade = smoothstep(55.0, 12.0, camDist);`
+       vDepthFade = smoothstep(85.0, 18.0, camDist);`
     );
     shader.fragmentShader=shader.fragmentShader.replace(
       '#include <common>',
@@ -313,8 +337,8 @@ function initScene(){
     ).replace(
       '#include <dithering_fragment>',
       `#include <dithering_fragment>
-       gl_FragColor.rgb *= mix(0.32, 1.25, vDepthFade);
-       gl_FragColor.a *= mix(0.4, 1.0, vDepthFade);`
+       gl_FragColor.rgb *= mix(0.38, 1.32, vDepthFade);
+       gl_FragColor.a *= mix(0.45, 1.0, vDepthFade);`
     );
   };
   dartMesh=new THREE.InstancedMesh(dartGeo,dartMat,COUNT);
@@ -322,7 +346,7 @@ function initScene(){
   dartMesh.frustumCulled=false;
   scene.add(dartMesh);
 
-  // 2. Continuous velocity-aligned motion ribbons (AdditiveBlending for subtle glow)
+  // 2. Continuous velocity-aligned motion ribbons
   ribbonPos=new Float32Array(COUNT*2*3);
   ribbonCol=new Float32Array(COUNT*2*3);
   ribbonAlpha=new Float32Array(COUNT*2);
@@ -345,7 +369,7 @@ function initScene(){
         vAlpha=aAlpha;
         vColor=color;
         vec4 mv=modelViewMatrix*vec4(position,1.0);
-        vDepth=smoothstep(58.0, 12.0, -mv.z);
+        vDepth=smoothstep(90.0, 18.0, -mv.z);
         gl_Position=projectionMatrix*mv;
       }
     `,
@@ -354,9 +378,9 @@ function initScene(){
       varying vec3 vColor;
       varying float vDepth;
       void main(){
-        float a=vAlpha * mix(0.22, 0.85, vDepth);
+        float a=vAlpha * mix(0.28, 0.88, vDepth);
         if(a<.01)discard;
-        gl_FragColor=vec4(vColor * mix(0.4, 1.15, vDepth), a);
+        gl_FragColor=vec4(vColor * mix(0.45, 1.2, vDepth), a);
       }
     `
   });
@@ -387,9 +411,9 @@ function flowField(x,y,z,t,out){
 const flow=[0,0,0];
 function currentCenter(t,out){
   out.set(
-    Math.sin(t*.16)*4.2+Math.cos(t*.09)*2.2,
-    Math.sin(t*.21+.7)*2.6,
-    Math.cos(t*.14)*4.0+Math.sin(t*.24)*1.5
+    Math.sin(t*.16)*3.6+Math.cos(t*.09)*1.8,
+    Math.sin(t*.21+.7)*2.2,
+    Math.cos(t*.14)*3.4+Math.sin(t*.24)*1.3
   );
   return out;
 }
@@ -398,6 +422,7 @@ const center=new THREE.Vector3();
 function smooth01(v){v=Math.max(0,Math.min(1,v));return v*v*(3-2*v);}
 
 function updateSimulation(dt,energy){
+  updateBandPopulation();
   currentCenter(flockTime,center);
   const gathering=phase===PHASE.GATHER, holding=phase===PHASE.HOLD, releasing=phase===PHASE.RELEASE;
   const phaseBlend=gathering?smooth01(phaseTime/DURATIONS[PHASE.GATHER]):holding?1:releasing?1-smooth01(phaseTime/DURATIONS[PHASE.RELEASE]):0;
@@ -406,6 +431,8 @@ function updateSimulation(dt,energy){
   const audioLift=1+bass*.45+mid*.25+treble*.20;
   const targetRotation=flockTime*.075;
   const cr=Math.cos(targetRotation),sr=Math.sin(targetRotation);
+
+  let maxR=8.0;
 
   for(let i=0;i<COUNT;i++){
     const k=i*3,x=pos[k],y=pos[k+1],z=pos[k+2];
@@ -418,25 +445,41 @@ function updateSimulation(dt,energy){
 
     const rx=x-center.x, ry=y-center.y, rz=z-center.z;
     const radius=Math.sqrt(rx*rx+ry*ry+rz*rz)+.0001;
+    if(radius>maxR)maxR=radius;
     const invR=1/radius;
 
     let wx=flow[0], wy=flow[1], wz=flow[2];
     wx+=-rz*.105; wz+=rx*.105;
-    wy+=Math.sin(flockTime*.9+particleHue[i]*6.283)*.55;
 
-    // Strong vertical EQ wave per spatial slice
-    wy+=(eqLvl*5.0 - 0.8) * (0.65 + eqSpike*1.8);
-    if(eqSpike>.04){
-      const jitterT=flockTime*11.0 + particleHue[i]*47.0;
-      const burst=eqSpike*6.8;
-      wx+=Math.sin(jitterT)*burst;
-      wy+=Math.cos(jitterT*1.37)*burst;
-      wz+=Math.sin(jitterT*0.83)*burst;
+    // Distinct per-band behaviors:
+    const phaseSeed=particleHue[i]*6.2831853;
+    if(bIdx<=1){
+      // Sub-Bass & Bass: heavy outward ground-swell pulses & deep sweeping arcs
+      const swell=(eqLvl*2.6 + eqSpike*4.8);
+      wx+=rx*invR*swell;
+      wy+=ry*invR*swell*0.6 + Math.sin(flockTime*1.1)*eqLvl*2.2;
+      wz+=rz*invR*swell;
+    }else if(bIdx<=3){
+      // Low-Mid & Mid: smooth horizontal vortex ribboning & tight circling
+      const swirl=1.4 + eqLvl*3.2 + eqSpike*2.4;
+      wx+=(-rz*invR)*swirl;
+      wz+=(rx*invR)*swirl;
+      wy+=Math.sin(flockTime*2.0+phaseSeed)*eqLvl*2.0;
+    }else{
+      // High-Mid & Treble: fast, high-altitude darting & erratic flutter
+      const jitterT=flockTime*12.5 + particleHue[i]*53.0;
+      const flutter=0.8 + eqLvl*2.4 + eqSpike*6.2;
+      wx+=Math.sin(jitterT)*flutter;
+      wy+=Math.abs(Math.cos(jitterT*1.31))*flutter + eqLvl*2.6;
+      wz+=Math.sin(jitterT*0.87)*flutter;
     }
 
-    if(radius>15){const edge=(radius-15)*.52;wx-=rx*invR*edge;wy-=ry*invR*edge;wz-=rz*invR*edge;}
+    // Soft containment boundary so the flock never scatters out of view
+    if(radius>15.5){
+      const edge=(radius-15.5)*.72;
+      wx-=rx*invR*edge;wy-=ry*invR*edge;wz-=rz*invR*edge;
+    }
 
-    const phaseSeed=particleHue[i]*6.2831853;
     wx+=Math.sin(flockTime*.63+phaseSeed*1.7)*.78;
     wy+=Math.cos(flockTime*.51+phaseSeed*1.3)*.42;
     wz+=Math.cos(flockTime*.58+phaseSeed*1.9)*.78;
@@ -450,7 +493,6 @@ function updateSimulation(dt,energy){
       const tx0=targets[k],ty0=targets[k+1],tz0=targets[k+2];
       const tx=tx0*cr+tz0*sr;
       const tz=-tx0*sr+tz0*cr;
-      // EQ spikes visibly breathe and expand the silhouette even during HOLD
       const breathe=1 + eqLvl*0.24 + eqSpike*0.35 + beat*0.22;
       const wave=Math.sin(flockTime*1.15+tx0*.48+ty0*.31+phaseSeed)*.22;
       const ty=ty0*breathe+wave;
@@ -482,7 +524,8 @@ function updateSimulation(dt,energy){
       wx+=rx*invR*wave;wy+=ry*invR*wave;wz+=rz*invR*wave;
     }
 
-    const desiredSpeed=(holding?3.15:4.4)+energy*2.5+eqLvl*2.4+eqSpike*4.2;
+    const bandSpeedBonus=bIdx>=4?1.6:bIdx<=1?-0.3:0.4;
+    const desiredSpeed=(holding?3.15:4.4)+bandSpeedBonus+energy*2.5+eqLvl*2.4+eqSpike*4.2;
     const wl=Math.sqrt(wx*wx+wy*wy+wz*wz)+.0001;
     const desiredX=wx/wl*desiredSpeed,desiredY=wy/wl*desiredSpeed,desiredZ=wz/wl*desiredSpeed;
     const steer=(holding?2.9:3.4)+eqSpike*2.8;
@@ -499,6 +542,9 @@ function updateSimulation(dt,energy){
     else if(speed>maxSpeed){const f=maxSpeed/speed;vel[k]*=f;vel[k+1]*=f;vel[k+2]*=f;}
     pos[k]+=vel[k]*dt;pos[k+1]+=vel[k+1]*dt;pos[k+2]+=vel[k+2]*dt;
   }
+
+  // Smoothly track flock radius so the camera zooms out automatically on expansions
+  flockSpreadRadius += (Math.min(26, maxR) - flockSpreadRadius) * Math.min(1, dt*2.5);
 }
 
 function updateGeometry(){
@@ -511,13 +557,14 @@ function updateGeometry(){
     const eqLvl=bands[bIdx];
     const eqSpike=bandSpike[bIdx];
 
-    // Lower base lightness + high saturation so overlapping darts stay vivid, flaring on EQ hits
-    const hue=(hueNow + bandHueOffsets[bIdx]*(0.45 + eqLvl*0.55) + eqSpike*0.24 + particleHue[i]*0.04 + 10) % 1;
-    const sat=Math.min(1, 0.88 + eqSpike*0.12);
-    const light=Math.min(0.82, 0.28 + eqLvl*0.24 + eqSpike*0.38);
+    // Locked distinct color per frequency band, subtly kissed by the silhouette hue
+    const baseHue=bandBaseHues[bIdx];
+    const hue=(baseHue + eqSpike*0.04 + particleHue[i]*0.03 + 10) % 1;
+    const sat=Math.min(1, 0.86 + eqLvl*0.14);
+    const light=Math.min(0.84, 0.34 + eqLvl*0.24 + eqSpike*0.34);
     tmpColor.setHSL(hue, sat, light);
 
-    // 1. Update 3D oriented starling dart instance (75% smaller: 0.25x scale)
+    // 1. 3D oriented starling dart (75% smaller: 0.25x scale)
     tmpPos.set(px,py,pz);
     tmpVel.set(vx,vy,vz);
     tmpTarget.copy(tmpPos).add(tmpVel);
@@ -530,9 +577,9 @@ function updateGeometry(){
     dartMesh.setMatrixAt(i, dummy.matrix);
     dartMesh.setColorAt(i, tmpColor);
 
-    // 2. Update continuous tapered velocity ribbon (head -> tail)
+    // 2. Continuous tapered velocity ribbon (head -> tail)
     const rBase=i*6;
-    const trailLen=0.18 + speed*0.13 + eqSpike*0.36;
+    const trailLen=0.20 + speed*0.14 + eqSpike*0.38;
     const invS=trailLen/speed;
     ribbonPos[rBase]=px;
     ribbonPos[rBase+1]=py;
@@ -540,7 +587,7 @@ function updateGeometry(){
     ribbonCol[rBase]=tmpColor.r;
     ribbonCol[rBase+1]=tmpColor.g;
     ribbonCol[rBase+2]=tmpColor.b;
-    ribbonAlpha[i*2]=0.45 + eqLvl*0.30 + eqSpike*0.35;
+    ribbonAlpha[i*2]=0.48 + eqLvl*0.30 + eqSpike*0.35;
 
     ribbonPos[rBase+3]=px - vx*invS;
     ribbonPos[rBase+4]=py - vy*invS;
@@ -563,7 +610,6 @@ function enterPhase(next){
   if(next===PHASE.FREE){
     imageIndex=(imageIndex+1)%shapes.length;
     targets=makeTargets(shapes[imageIndex]);
-    assignSpatialBands();
     hueGoal=shapes[imageIndex].hue;
     for(let i=0;i<COUNT;i++)locked[i]=Math.random()<.75?1:0;
   }
@@ -585,14 +631,21 @@ function updatePhase(dt){
 function updateCamera(dt,energy){
   const t=flockTime;
   currentCenter(t,look);
-  lookSmooth.lerp(look,1-Math.exp(-dt*1.25));
+  lookSmooth.lerp(look,1-Math.exp(-dt*1.8));
   const orbitRate=.075+energy*.10;
   camera.userData.angle=(camera.userData.angle||0)+dt*orbitRate;
-  const angle=camera.userData.angle,elev=.12+Math.sin(t*.10)*.09,dist=22-energy*.55;
+  const angle=camera.userData.angle,elev=.12+Math.sin(t*.10)*.09;
+
+  // Zoomed-out auto-framing: keeps the entire flock visible on portrait or landscape
+  const aspect=innerWidth/Math.max(1,innerHeight);
+  const portraitBoost=aspect<1 ? (1/aspect)*0.55 : 1.0;
+  const targetDist=(28 + flockSpreadRadius*1.15 - energy*0.8) * portraitBoost;
+  smoothDist += (targetDist - smoothDist) * Math.min(1, dt*2.0);
+
   camera.position.set(
-    lookSmooth.x+Math.sin(angle)*Math.cos(elev)*dist,
-    lookSmooth.y+Math.sin(elev)*dist,
-    lookSmooth.z+Math.cos(angle)*Math.cos(elev)*dist
+    lookSmooth.x+Math.sin(angle)*Math.cos(elev)*smoothDist,
+    lookSmooth.y+Math.sin(elev)*smoothDist,
+    lookSmooth.z+Math.cos(angle)*Math.cos(elev)*smoothDist
   );
   camera.lookAt(lookSmooth);
 }
