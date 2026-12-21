@@ -209,6 +209,9 @@ const CYCLE_LEN = 16;          // seconds per murmuration cycle
 const SILHOUETTE_SIZE = 8.5;   // world units, largest side of the formed shape
 const SILHOUETTE_DEPTH = 1.6;  // thickness of the formed shape
 const EDGE_SHARE = .35;        // share of birds assigned to the silhouette edge
+const SHAPE_ACCURACY = .5;     // 0 = pure flock, 1 = every bird holds the shape.
+                               // At .5 about half the birds follow the shape; the rest
+                               // keep streaming and are only pulled toward it.
 const BRIGHTNESS = .8;         // lower if the flock looks too white, raise if dim
 
 const WORK_SIZE = 128;         // working resolution for silhouette extraction
@@ -816,6 +819,7 @@ const uniforms = {
   uHue:{value:.08},
   uReveal:{value:0},
   uBright:{value:BRIGHTNESS},
+  uAccuracy:{value:SHAPE_ACCURACY},
   uPxScale:{value:1000},
   uSpec:{value:spec}
 };
@@ -986,6 +990,7 @@ const vertexShader = `
   uniform float uHue;
   uniform float uReveal;
   uniform float uBright;
+  uniform float uAccuracy;
   uniform float uPxScale;
   uniform float uSpec[${SPEC_BINS}];
 
@@ -1094,21 +1099,57 @@ const vertexShader = `
 
     vec3 flockPos = flockCenter(t) + b;
 
-    // ----- Gathering into the silhouette -----
+    // ----- Loosely gathering into the silhouette -----
+    // Birds never lock onto a spot. Each one keeps flying: it circles its
+    // place in the shape, the shape itself ripples and flows, and only
+    // about half the birds (uAccuracy) follow the shape closely. The rest
+    // stay in the flock and are just drawn toward it.
     float F = formAmount(ct);
     float f = smoothstep(0.0, 1.0, F*1.35 - s4*.35);
 
+    float lockSeed = fract(sin(s4*91.7 + s.y*37.1) * 43758.5453);
+    float lock = 1.0 - smoothstep(uAccuracy - .15, uAccuracy + .15, lockSeed);
+    float pull = f * mix(.3, .85, lock);
+
     vec3 tgt = rotY(aTarget, uYaw);
     tgt *= 1.0 + uBass*.05;
-    tgt += vec3(
-      sin(t*3.0 + s4*30.0),
-      cos(t*2.7 + s4*17.0),
-      sin(t*2.3 + s4*9.0)
-    ) * (.04 + uTreble*.12);
+
+    // The shape flows and undulates like the flock does.
+    vec3 flow = vec3(
+      sin(tgt.y*.55 + t*.9 + s.x*6.0),
+      sin(tgt.z*.8 + tgt.x*.3 + t*.75 + s.y*6.0),
+      sin(tgt.x*.5 + t*.85 + s.z*6.0)
+    ) * (.55 + uMid*.5);
+
+    // Each bird circles its place at its own speed and radius.
+    float orbitR = .3 + s4*.7;
+    float orbitS = .5 + s.x*1.1;
+    vec3 orbit = vec3(
+      cos(t*orbitS*2.0 + s.y*30.0),
+      sin(t*orbitS*1.7 + s.z*30.0),
+      cos(t*orbitS*1.4 + s.x*30.0)
+    ) * orbitR * (1.0 + uTreble*.8);
+
+    // The same turning wave sweeps through the shape.
+    float ph2 = dot(tgt, wd) - t*2.4;
+    float band2 = mod(ph2, 7.0) - 3.5;
+    float front2 = exp(-band2*band2*.9);
+    tgt.y += front2 * .7 * (.5 + uMid);
+
+    tgt += flow + orbit;
+
+    // Beats ripple through the shape too.
+    float shockT = 0.0;
+    if (bt > 0.0 && bt < 2.2) {
+      float radT = bt * 9.0;
+      float dT = length(tgt);
+      shockT = exp(-pow(dT - radT, 2.0) * .35) * exp(-bt*1.8) * uBeatS;
+      tgt += normalize(tgt + vec3(1e-4)) * shockT * 1.2;
+    }
 
     vec3 target = flockCenter(t)*.25 + tgt;
 
-    vec3 pos = mix(flockPos, target, f);
+    vec3 pos = mix(flockPos, target, pull);
 
     // Birds swing out on curved paths while they travel.
     pos += vec3(sin(s.x*20.0), cos(s.y*20.0), sin(s.z*20.0)) * sin(f*PI) * 1.1;
