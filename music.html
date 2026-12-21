@@ -76,27 +76,152 @@ const uniforms={uPixelRatio:{value:1}};
 function makeTargets(shape){const src=shape.points,n=src.length/3,out=new Float32Array(COUNT*3);for(let i=0;i<COUNT;i++){const j=(Math.random()*n)|0;out[i*3]=src[j*3]+(Math.random()-.5)*.035;out[i*3+1]=src[j*3+1]+(Math.random()-.5)*.035;out[i*3+2]=src[j*3+2];}return out;}
 function initScene(){scene=new THREE.Scene();scene.background=new THREE.Color(0x000000);camera=new THREE.PerspectiveCamera(48,innerWidth/innerHeight,.1,300);renderer=new THREE.WebGLRenderer({antialias:false,alpha:false,powerPreference:'high-performance'});renderer.setPixelRatio(Math.min(devicePixelRatio,MOBILE?1.35:1.65));renderer.setSize(innerWidth,innerHeight);renderer.outputColorSpace=THREE.SRGBColorSpace;sceneHolder.appendChild(renderer.domElement);clock=new THREE.Clock();
  pos=new Float32Array(COUNT*3);vel=new Float32Array(COUNT*3);previous=new Float32Array(COUNT*3);particleHue=new Float32Array(COUNT);locked=new Uint8Array(COUNT);for(let i=0;i<COUNT;i++){const a=Math.random()*Math.PI*2,z=Math.random()*2-1,r=Math.cbrt(Math.random())*10,s=Math.sqrt(1-z*z);pos[i*3]=Math.cos(a)*s*r;pos[i*3+1]=z*r*.7;pos[i*3+2]=Math.sin(a)*s*r;previous.set(pos.subarray(i*3,i*3+3),i*3);vel[i*3]=(Math.random()-.5)*.5;vel[i*3+1]=(Math.random()-.5)*.5;vel[i*3+2]=(Math.random()-.5)*.5;particleHue[i]=Math.random();locked[i]=Math.random()<.75?1:0;}
- targets=makeTargets(shapes[0]);targetIndex=0;positions=new Float32Array(COUNT*TRAIL*3);colors=new Float32Array(COUNT*TRAIL*3);alphas=new Float32Array(COUNT*TRAIL);pointSizes=new Float32Array(COUNT*TRAIL);geometry=new THREE.BufferGeometry();geometry.setAttribute('position',new THREE.BufferAttribute(positions,3).setUsage(THREE.DynamicDrawUsage));geometry.setAttribute('color',new THREE.BufferAttribute(colors,3));geometry.setAttribute('aAlpha',new THREE.BufferAttribute(alphas,1));geometry.setAttribute('aSize',new THREE.BufferAttribute(pointSizes,1));material=new THREE.ShaderMaterial({transparent:true,depthWrite:false,blending:THREE.AdditiveBlending,vertexShader:`attribute float aAlpha;attribute float aSize;varying float vAlpha;varying vec3 vColor;void main(){vAlpha=aAlpha;vColor=color;vec4 mv=modelViewMatrix*vec4(position,1.0);gl_PointSize=clamp(aSize*(300.0/max(1.0,-mv.z)),1.0,18.0);gl_Position=projectionMatrix*mv;}`,fragmentShader:`varying float vAlpha;varying vec3 vColor;void main(){vec2 p=gl_PointCoord-.5;float d=length(p);float g=1.0-smoothstep(.02,.5,d);float c=1.0-smoothstep(.0,.16,d);float a=(g*.20+c*.5)*vAlpha;if(a<.008)discard;gl_FragColor=vec4(vColor*(1.0+g*.7),a);}`,vertexColors:true});points=new THREE.Points(geometry,material);points.frustumCulled=false;scene.add(points);resize();window.addEventListener('resize',resize);document.addEventListener('fullscreenchange',resize);}
+ targets=makeTargets(shapes[0]);targetIndex=0;positions=new Float32Array(COUNT*TRAIL*3);colors=new Float32Array(COUNT*TRAIL*3);alphas=new Float32Array(COUNT*TRAIL);pointSizes=new Float32Array(COUNT*TRAIL);geometry=new THREE.BufferGeometry();geometry.setAttribute('position',new THREE.BufferAttribute(positions,3).setUsage(THREE.DynamicDrawUsage));geometry.setAttribute('color',new THREE.BufferAttribute(colors,3));geometry.setAttribute('aAlpha',new THREE.BufferAttribute(alphas,1));geometry.setAttribute('aSize',new THREE.BufferAttribute(pointSizes,1));material=new THREE.ShaderMaterial({transparent:true,depthWrite:false,blending:THREE.AdditiveBlending,vertexShader:`attribute float aAlpha;attribute float aSize;varying float vAlpha;varying vec3 vColor;void main(){vAlpha=aAlpha;vColor=color;vec4 mv=modelViewMatrix*vec4(position,1.0);gl_PointSize=clamp(aSize*(300.0/max(1.0,-mv.z)),1.0,18.0);gl_Position=projectionMatrix*mv;}`,fragmentShader:`varying float vAlpha;varying vec3 vColor;void main(){vec2 p=gl_PointCoord-.5;p.x*=.62;p.y*=1.55;float d=length(p);float g=1.0-smoothstep(.025,.48,d);float c=1.0-smoothstep(.0,.13,d);float a=(g*.24+c*.62)*vAlpha;if(a<.008)discard;gl_FragColor=vec4(vColor*(1.0+g*.42),a);}`,vertexColors:true});points=new THREE.Points(geometry,material);points.frustumCulled=false;scene.add(points);resize();window.addEventListener('resize',resize);document.addEventListener('fullscreenchange',resize);}
 function resize(){if(!renderer)return;camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight);}
-function flowField(x,y,z,t,out){/* curl-like shared field: nearby particles experience similar wind */const ax=Math.sin(y*.31+t*.43)+Math.cos(z*.23-t*.27);const ay=Math.sin(z*.29+t*.37)+Math.cos(x*.19+t*.21);const az=Math.sin(x*.27-t*.33)+Math.cos(y*.25+t*.19);out[0]=ax*.48;out[1]=ay*.42;out[2]=az*.48;return out;}
-const flow=[0,0,0];
-function currentCenter(t,out){out.set(Math.sin(t*.16)*4.2+Math.cos(t*.09)*2.2,Math.sin(t*.21+.7)*2.6,Math.cos(t*.14)*4.0+Math.sin(t*.24)*1.5);return out;}
-const center=new THREE.Vector3();
-function updateSimulation(dt,energy){currentCenter(flockTime,center);const free=phase===PHASE.FREE, gathering=phase===PHASE.GATHER, holding=phase===PHASE.HOLD, releasing=phase===PHASE.RELEASE;const gatherT=gathering?Math.min(1,phaseTime/DURATIONS[PHASE.GATHER]):holding?1:releasing?1-Math.min(1,phaseTime/DURATIONS[PHASE.RELEASE]):0;const pull=gathering?gatherT*gatherT*(3-2*gatherT):holding?1:releasing?gatherT*gatherT*(3-2*gatherT):0;const audioDrive=energy;
- for(let i=0;i<COUNT;i++){const k=i*3,x=pos[k],y=pos[k+1],z=pos[k+2];flowField(x,y,z,flockTime,flow);const dx=center.x-x,dy=center.y-y,dz=center.z-z;let ax=flow[0]+dx*.018,ay=flow[1]+dy*.018,az=flow[2]+dz*.018;
-   const targetK=k;const tx=targets[targetK]+center.x*.82,ty=targets[targetK+1]+center.y*.82,tz=targets[targetK+2]+center.z*.82;
-   const seated=locked[i]===1;let targetWeight=pull;
-   if(holding&&!seated)targetWeight=.12;else if(holding&&seated)targetWeight=.96;
-   if(releasing&&seated)targetWeight*=.28;
-   if(targetWeight>0){const strength=(seated?5.2:3.0)*targetWeight;ax+=(tx-x)*strength;ay+=(ty-y)*strength;az+=(tz-z)*strength;}
-   /* Non-seated birds orbit the forming shape and continuously exchange positions. */
-   const orbit=(holding&&!seated)||(gathering&&!seated)||(releasing&&!seated);if(orbit){const a=flockTime*.7+particleHue[i]*Math.PI*2,r=2.2+particleHue[i]*3.4;ax+=Math.cos(a)*r*.16;ay+=Math.sin(a*1.3)*1.2;az+=Math.sin(a)*r*.16;}
-   const bass=bands[1],mid=bands[3],treble=bands[5];const pulse=(.15+bass*1.3+mid*.55);ax+=Math.sin(flockTime*.8+particleHue[i]*9)*pulse*.22;ay+=Math.cos(flockTime*.7+particleHue[i]*11)*pulse*.18;az+=Math.sin(flockTime*.6+particleHue[i]*7)*pulse*.22;
-   if(beatEnergy>0){const d=Math.sqrt(dx*dx+dy*dy+dz*dz)+.001;const wave=Math.exp(-Math.pow(d-(flockTime-lastKick)*7,2)*.035)*beatEnergy;ax+=(x-center.x)/d*wave*3;ay+=(y-center.y)/d*wave*3;az+=(z-center.z)/d*wave*3;}
-   const damping=Math.pow(.91,dt*60);vel[k]=(vel[k]+ax*dt)*damping;vel[k+1]=(vel[k+1]+ay*dt)*damping;vel[k+2]=(vel[k+2]+az*dt)*damping;const maxSpeed=free?7.5:5.5,speed=Math.hypot(vel[k],vel[k+1],vel[k+2]);if(speed>maxSpeed){const s=maxSpeed/speed;vel[k]*=s;vel[k+1]*=s;vel[k+2]*=s;}pos[k]+=vel[k]*dt;pos[k+1]+=vel[k+1]*dt;pos[k+2]+=vel[k+2]*dt;
- }
+function flowField(x,y,z,t,out){
+  /* Shared curl-like wind. Neighbouring birds sample similar wind, creating
+     coherent sheets and turns without an expensive all-pairs calculation. */
+  const a=y*.22+t*.72, b=z*.24-t*.51, c=x*.20+t*.43;
+  out[0]=(Math.sin(a)+Math.cos(b))*1.35;
+  out[1]=(Math.sin(b)+Math.cos(c))*1.05;
+  out[2]=(Math.sin(c)+Math.cos(a))*1.35;
+  return out;
 }
-function updateGeometry(){const cc=new THREE.Color();for(let i=0;i<COUNT;i++){const k=i*3;cc.setHSL((hueNow+particleHue[i]*.055+1)%1,.82,.68);for(let t=0;t<TRAIL;t++){const j=i*TRAIL+t,q=j*3,lag=t/(TRAIL-1);positions[q]=pos[k]-vel[k]*lag*.075;positions[q+1]=pos[k+1]-vel[k+1]*lag*.075;positions[q+2]=pos[k+2]-vel[k+2]*lag*.075;colors[q]=cc.r;colors[q+1]=cc.g;colors[q+2]=cc.b;alphas[j]=(1-lag*.72)*(.48+bands[5]*.24)*(phase===PHASE.HOLD&&locked[i]?1:.82);pointSizes[j]=(t===0?2.25:1.65)*(1+bands[0]*.35);}}geometry.attributes.position.needsUpdate=true;geometry.attributes.color.needsUpdate=true;geometry.attributes.aAlpha.needsUpdate=true;geometry.attributes.aSize.needsUpdate=true;}
+const flow=[0,0,0];
+function currentCenter(t,out){
+  out.set(
+    Math.sin(t*.16)*4.2+Math.cos(t*.09)*2.2,
+    Math.sin(t*.21+.7)*2.6,
+    Math.cos(t*.14)*4.0+Math.sin(t*.24)*1.5
+  );
+  return out;
+}
+const center=new THREE.Vector3();
+function smooth01(v){v=Math.max(0,Math.min(1,v));return v*v*(3-2*v);}
+function updateSimulation(dt,energy){
+  currentCenter(flockTime,center);
+  const gathering=phase===PHASE.GATHER, holding=phase===PHASE.HOLD, releasing=phase===PHASE.RELEASE;
+  const phaseBlend=gathering?smooth01(phaseTime/DURATIONS[PHASE.GATHER]):holding?1:releasing?1-smooth01(phaseTime/DURATIONS[PHASE.RELEASE]):0;
+  const bass=bands[1],mid=bands[3],treble=bands[5];
+  const beat=beatEnergy;
+  const audioLift=1+bass*.34+mid*.18+treble*.12;
+  const targetRotation=flockTime*.075;
+  const cr=Math.cos(targetRotation),sr=Math.sin(targetRotation);
+
+  for(let i=0;i<COUNT;i++){
+    const k=i*3,x=pos[k],y=pos[k+1],z=pos[k+2];
+    const vx=vel[k],vy=vel[k+1],vz=vel[k+2];
+    flowField(x,y,z,flockTime,flow);
+
+    const rx=x-center.x, ry=y-center.y, rz=z-center.z;
+    const radius=Math.sqrt(rx*rx+ry*ry+rz*rz)+.0001;
+    const invR=1/radius;
+
+    /* Large-scale flock turn: shared wind, broad circulation and a soft
+       boundary keep the flock travelling as one organism. */
+    let wx=flow[0], wy=flow[1], wz=flow[2];
+    wx+=-rz*.105; wz+=rx*.105;
+    wy+=Math.sin(flockTime*.9+particleHue[i]*6.283)*.55;
+    if(radius>15){const edge=(radius-15)*.52;wx-=rx*invR*edge;wy-=ry*invR*edge;wz-=rz*invR*edge;}
+
+    /* Each bird follows a continuously moving streamline. The velocity target
+       is never zero: even during the image hold, the flock keeps flowing. */
+    const phaseSeed=particleHue[i]*6.2831853;
+    wx+=Math.sin(flockTime*.63+phaseSeed*1.7)*.78;
+    wy+=Math.cos(flockTime*.51+phaseSeed*1.3)*.42;
+    wz+=Math.cos(flockTime*.58+phaseSeed*1.9)*.78;
+
+    const selected=locked[i]===1;
+    let targetWeight=phaseBlend*(selected?1.0:.10);
+    if(holding&&!selected)targetWeight=.035;
+    if(releasing)targetWeight*=selected?.52:.25;
+
+    if(targetWeight>.001){
+      const tx0=targets[k],ty0=targets[k+1],tz0=targets[k+2];
+      /* The image itself gently breathes, rolls and ripples. Its points are
+         moving destinations, not fixed particle seats. */
+      const tx=tx0*cr+tz0*sr;
+      const tz=-tx0*sr+tz0*cr;
+      const wave=Math.sin(flockTime*1.15+tx0*.48+ty0*.31+phaseSeed)*.22;
+      const ty=ty0+wave;
+      const tzW=tz+Math.cos(flockTime*.92+ty0*.42+phaseSeed)*.24;
+      const dx=tx+center.x*.82-x,dy=ty+center.y*.82-y,dz=tzW+center.z*.82-z;
+      const invD=1/(Math.sqrt(dx*dx+dy*dy+dz*dz)+.001);
+      const spring=(holding?4.8:3.9)*targetWeight;
+      wx+=dx*spring;wy+=dy*spring;wz+=dz*spring;
+
+      /* Tangential circulation around each assigned image point keeps the
+         silhouette alive while particles continuously stream through it. */
+      const px=tx,py=ty,pz=tzW;
+      const pr=Math.sqrt(px*px+py*py+pz*pz)+.001;
+      const tangentX=-pz/pr,tangentZ=px/pr;
+      const circulation=(holding?1.35:1.05)*targetWeight;
+      wx+=tangentX*circulation*2.0;
+      wz+=tangentZ*circulation*2.0;
+      wy+=Math.sin(flockTime*1.4+phaseSeed+tx0)*.48*targetWeight;
+    }
+
+    /* The unseated quarter sweeps around the outside and rejoins the flock;
+       during gather/release the transition is gradual, never a hard switch. */
+    const orbitWeight=(1-(selected?1:0))*Math.max(.12,phaseBlend);
+    if(orbitWeight>.01){
+      const a=flockTime*.92+phaseSeed;
+      wx+=Math.cos(a)*2.0*orbitWeight;
+      wy+=Math.sin(a*1.31)*1.15*orbitWeight;
+      wz+=Math.sin(a)*2.0*orbitWeight;
+    }
+
+    /* Music changes flock speed and the strength of the wave, not random
+       flicker. A beat sends a broad travelling pulse through the group. */
+    const pulse=1+beat*.34;
+    wx*=audioLift*pulse; wy*=audioLift*pulse; wz*=audioLift*pulse;
+    if(beat>.015){
+      const waveRadius=Math.max(0,flockTime-lastKick)*8.5;
+      const wave=Math.exp(-Math.pow(radius-waveRadius,2)*.045)*beat*2.4;
+      wx+=rx*invR*wave;wy+=ry*invR*wave;wz+=rz*invR*wave;
+    }
+
+    const desiredSpeed=(holding?3.15:4.4)+energy*2.1+treble*.55;
+    const wl=Math.sqrt(wx*wx+wy*wy+wz*wz)+.0001;
+    const desiredX=wx/wl*desiredSpeed,desiredY=wy/wl*desiredSpeed,desiredZ=wz/wl*desiredSpeed;
+    const steer=holding?2.7:3.15;
+    let ax=(desiredX-vx)*steer,ay=(desiredY-vy)*steer,az=(desiredZ-vz)*steer;
+
+    /* A mild individual variation prevents a mechanically uniform flock. */
+    ax+=Math.sin(flockTime*1.7+phaseSeed)*.28;
+    ay+=Math.cos(flockTime*1.4+phaseSeed*1.4)*.22;
+    az+=Math.sin(flockTime*1.55+phaseSeed*1.8)*.28;
+
+    vel[k]=vx+ax*dt;vel[k+1]=vy+ay*dt;vel[k+2]=vz+az*dt;
+    let speed=Math.sqrt(vel[k]*vel[k]+vel[k+1]*vel[k+1]+vel[k+2]*vel[k+2]);
+    const minSpeed=holding?1.75:2.35,maxSpeed=holding?6.2:8.6;
+    if(speed<minSpeed){const f=minSpeed/(speed+.0001);vel[k]*=f;vel[k+1]*=f;vel[k+2]*=f;}
+    else if(speed>maxSpeed){const f=maxSpeed/speed;vel[k]*=f;vel[k+1]*=f;vel[k+2]*=f;}
+    pos[k]+=vel[k]*dt;pos[k+1]+=vel[k+1]*dt;pos[k+2]+=vel[k+2]*dt;
+  }
+}
+function updateGeometry(){
+  const cc=new THREE.Color();
+  for(let i=0;i<COUNT;i++){
+    const k=i*3,speed=Math.sqrt(vel[k]*vel[k]+vel[k+1]*vel[k+1]+vel[k+2]*vel[k+2]);
+    cc.setHSL((hueNow+particleHue[i]*.035+1)%1,.76,.66);
+    for(let t=0;t<TRAIL;t++){
+      const j=i*TRAIL+t,q=j*3,lag=t/(TRAIL-1);
+      const trailDistance=lag*(.22+speed*.095);
+      positions[q]=pos[k]-vel[k]*trailDistance/Math.max(speed,.001);
+      positions[q+1]=pos[k+1]-vel[k+1]*trailDistance/Math.max(speed,.001);
+      positions[q+2]=pos[k+2]-vel[k+2]*trailDistance/Math.max(speed,.001);
+      colors[q]=cc.r;colors[q+1]=cc.g;colors[q+2]=cc.b;
+      const holdBoost=phase===PHASE.HOLD&&locked[i]?1.08:.88;
+      alphas[j]=(1-lag*.78)*holdBoost*(.68+Math.min(.22,speed*.025)+bands[5]*.10);
+      pointSizes[j]=(t===0?2.45:1.85)*(1+Math.min(.35,speed*.035)+bands[0]*.18);
+    }
+  }
+  geometry.attributes.position.needsUpdate=true;
+  geometry.attributes.color.needsUpdate=true;
+  geometry.attributes.aAlpha.needsUpdate=true;
+  geometry.attributes.aSize.needsUpdate=true;
+}
 function enterPhase(next){phase=next;phaseTime=0;if(next===PHASE.FREE){/* The image target is advanced only while the flock is free-flying. */imageIndex=(imageIndex+1)%shapes.length;targets=makeTargets(shapes[imageIndex]);hueGoal=shapes[imageIndex].hue;for(let i=0;i<COUNT;i++)locked[i]=Math.random()<.75?1:0;}if(next===PHASE.HOLD){for(let i=0;i<COUNT;i++)locked[i]=Math.random()<.75?1:0;}}
 function updatePhase(dt){phaseTime+=dt;if(phaseTime>=DURATIONS[phase]){if(phase===PHASE.FREE)enterPhase(PHASE.GATHER);else if(phase===PHASE.GATHER)enterPhase(PHASE.HOLD);else if(phase===PHASE.HOLD)enterPhase(PHASE.RELEASE);else enterPhase(PHASE.FREE);}}
 function updateCamera(dt,energy){const t=flockTime;currentCenter(t,look);lookSmooth.lerp(look,1-Math.exp(-dt*1.25));const orbitRate=.075+energy*.10;camera.userData.angle=(camera.userData.angle||0)+dt*orbitRate;const angle=camera.userData.angle,elev=.12+Math.sin(t*.10)*.09,dist=22-energy*.55;camera.position.set(lookSmooth.x+Math.sin(angle)*Math.cos(elev)*dist,lookSmooth.y+Math.sin(elev)*dist,lookSmooth.z+Math.cos(angle)*Math.cos(elev)*dist);camera.lookAt(lookSmooth);}
