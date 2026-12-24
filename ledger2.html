@@ -3,34 +3,139 @@
 <title>AXM household ledger</title>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/html5-qrcode/2.3.8/html5-qrcode.min.js"></script>
 <style>
-:root{--bg:#eef3ee;--card:#fbfdfa;--ink:#17283a;--mute:#566778;--rule:#b7ccc0;--red:#9c2f3c;color-scheme:light}
-@media(prefers-color-scheme:dark){:root{--bg:#101a22;--card:#182631;--ink:#e3ece6;--mute:#9db0b8;--rule:#35505a;--red:#e2848e;color-scheme:dark}}
-*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,sans-serif;padding:env(safe-area-inset-top) 0 90px}
-main{max-width:720px;margin:auto;padding:12px 16px;border-left:3px double var(--red)}
-h1,h2,b.t{font-family:"Iowan Old Style",Palatino,Georgia,serif}h1{margin:4px 0 10px}
-input,select,textarea,button,.btn{font:inherit;color:var(--ink);background:var(--card);border:1px solid var(--rule);border-radius:4px;padding:9px 11px}
-input,select,textarea{width:100%}button,.btn{cursor:pointer;display:inline-block;text-decoration:none}
-.on,.primary{background:var(--ink);color:var(--bg)}
-.row{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0}
-.item{display:flex;gap:10px;padding:10px 0;border-bottom:1px solid var(--rule);cursor:pointer}
-.item img{width:42px;height:60px;object-fit:cover}.item div{flex:1;min-width:0}
-small{color:var(--mute);display:block}.warn{color:var(--red)}.val{font-variant-numeric:tabular-nums;white-space:nowrap}
-#add{position:fixed;right:16px;bottom:calc(16px + env(safe-area-inset-bottom));border-radius:30px;padding:14px 22px}
-dialog{width:min(560px,95vw);max-height:90vh;background:var(--bg);color:var(--ink);border:1px solid var(--rule)}
-label{display:block;margin-top:8px;color:var(--mute);font-size:14px}
-#msg{min-height:1.5em;color:var(--red)}fieldset{border:1px solid var(--rule);margin:10px 0;padding:8px}
+:root{
+  --bg:#edf4ea;
+  --bg-dapple-1:rgba(218,236,196,0.7);
+  --bg-dapple-2:rgba(255,249,219,0.55);
+  --card:#f8fbf6;
+  --card-hover:#f0f7ed;
+  --ink:#1f3326;
+  --mute:#526b59;
+  --rule:#b7cdb2;
+  --accent:#3a6b4c;
+  --accent-soft:#d5e6d1;
+  --sun:#9c6644;
+  --warn:#a44a3f;
+  --shadow:0 6px 20px rgba(31,51,38,0.06);
+  color-scheme:light;
+}
+*{box-sizing:border-box}
+body{
+  margin:0;
+  color:var(--ink);
+  font:15px/1.55 system-ui,-apple-system,sans-serif;
+  padding:env(safe-area-inset-top) 0 96px;
+  min-height:100vh;
+  background-color:var(--bg);
+  background-image:
+    radial-gradient(ellipse 65% 45% at 15% 10%, var(--bg-dapple-2), transparent 65%),
+    radial-gradient(ellipse 55% 50% at 88% 22%, var(--bg-dapple-1), transparent 70%),
+    radial-gradient(ellipse 70% 55% at 50% 90%, rgba(196,221,185,0.45), transparent 75%);
+  background-attachment:fixed;
+}
+main{
+  max-width:740px;
+  margin:20px auto;
+  padding:20px 22px;
+  background:rgba(248,251,246,0.82);
+  backdrop-filter:blur(8px);
+  border:1px solid var(--rule);
+  border-radius:18px;
+  box-shadow:var(--shadow);
+}
+@media(max-width:760px){
+  main{margin:10px 10px;padding:16px;border-radius:14px}
+}
+h1,h2,b.t{font-family:"Iowan Old Style",Palatino,Georgia,serif;font-weight:600;color:var(--ink)}
+h1{margin:2px 0 14px;font-size:1.85rem;letter-spacing:-0.01em;display:flex;align-items:center;gap:10px}
+h1::before{content:"";display:inline-block;width:12px;height:12px;border-radius:50% 0 50% 0;background:linear-gradient(135deg,#6ea168,var(--accent));transform:rotate(-15deg);flex-shrink:0}
+h2{margin:0 0 10px;font-size:1.35rem}
+input,select,textarea,button,.btn{
+  font:inherit;
+  color:var(--ink);
+  background:var(--card);
+  border:1px solid var(--rule);
+  border-radius:10px;
+  padding:9px 12px;
+  transition:background .15s ease,border-color .15s ease,box-shadow .15s ease,transform .1s ease;
+}
+input:focus,select:focus,textarea:focus{outline:none;border-color:var(--accent);box-shadow:0 0 0 3px rgba(58,107,76,0.14)}
+input,select,textarea{width:100%}
+button,.btn{cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:6px;text-decoration:none;font-size:14px;font-weight:500}
+button:hover,.btn:hover{background:var(--accent-soft);border-color:var(--accent)}
+.on,.primary{background:var(--accent);color:#f8fbf6;border-color:var(--accent)}
+.on:hover,.primary:hover{background:#2d563c;border-color:#2d563c;color:#fff}
+.row{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0;align-items:center}
+#filters button{border-radius:999px;padding:6px 14px;font-size:13.5px}
+#cat{width:auto;min-width:150px;border-radius:999px;padding:6px 12px;font-size:13.5px}
+#totals{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0 4px}
+#totals small{
+  background:var(--accent-soft);
+  color:var(--ink);
+  padding:4px 10px;
+  border-radius:999px;
+  font-size:12.5px;
+  font-weight:500;
+}
+#list{margin-top:8px}
+.item{
+  display:flex;
+  align-items:center;
+  gap:14px;
+  padding:12px 14px;
+  margin-bottom:8px;
+  background:var(--card);
+  border:1px solid rgba(183,205,178,0.65);
+  border-radius:12px;
+  cursor:pointer;
+  transition:background .15s ease,border-color .15s ease,transform .1s ease,box-shadow .15s ease;
+}
+.item:hover{background:var(--card-hover);border-color:var(--accent);box-shadow:0 3px 10px rgba(31,51,38,0.06);transform:translateY(-1px)}
+.item img{width:44px;height:64px;object-fit:cover;border-radius:6px;box-shadow:0 2px 6px rgba(31,51,38,0.12);flex-shrink:0}
+.item div{flex:1;min-width:0}
+b.t{font-size:1.05rem;display:block;line-height:1.25}
+small{color:var(--mute);display:block;font-size:13px}
+.warn{color:var(--warn);font-weight:500}
+.val{font-variant-numeric:tabular-nums;white-space:nowrap;font-weight:600;color:var(--accent);font-size:15px}
+#add{
+  position:fixed;
+  right:20px;
+  bottom:calc(20px + env(safe-area-inset-bottom));
+  border-radius:999px;
+  padding:14px 24px;
+  font-size:15px;
+  box-shadow:0 8px 24px rgba(58,107,76,0.28);
+}
+dialog{
+  width:min(560px,95vw);
+  max-height:90vh;
+  background:var(--bg);
+  color:var(--ink);
+  border:1px solid var(--rule);
+  border-radius:16px;
+  padding:20px;
+  box-shadow:0 20px 50px rgba(31,51,38,0.22);
+}
+dialog::backdrop{background:rgba(25,42,31,0.35);backdrop-filter:blur(3px)}
+label{display:block;margin-top:10px;color:var(--mute);font-size:13px;font-weight:500}
+label input,label select,label textarea{margin-top:4px;font-weight:400;color:var(--ink)}
+#msg{min-height:1.4em;color:var(--sun);font-size:13.5px;font-weight:500;margin-top:4px}
+#scanmsg{color:var(--accent);font-size:13.5px;font-weight:500;margin:8px 0 0}
+fieldset{border:1px solid var(--rule);border-radius:10px;margin:10px 0;padding:10px 12px;background:rgba(248,251,246,0.6)}
+legend{color:var(--accent);font-size:13px;font-weight:600;padding:0 6px}
+details summary{cursor:pointer;color:var(--accent);font-size:14px;font-weight:500;margin-top:10px}
 </style></head><body><main>
 <h1>AXM household ledger</h1>
-<input id="q" type="search" placeholder="Search title, description, author, subject">
+<input id="q" type="search" placeholder="Search title, description, author, subject…">
 <div class="row" id="filters"></div>
 <div class="row">
-<label class="btn">Open my library<input type="file" id="open" accept=".axm,.json" hidden></label>
-<label class="btn">Add a shared library<input type="file" id="share" accept=".axm,.json" hidden></label>
+<label class="btn" style="margin:0;color:var(--ink)">Open library<input type="file" id="open" accept=".axm,.json" hidden></label>
+<label class="btn" style="margin:0;color:var(--ink)">Add shared<input type="file" id="share" accept=".axm,.json" hidden></label>
 <button data-x="axm">Export .axm</button><button data-x="json">JSON backup</button><button data-x="rag">RAG export</button>
 </div>
 <div id="msg" role="status"></div><div id="totals"></div><div id="list"></div>
 </main>
-<button id="add" class="primary">Add to ledger</button>
+<button id="add" class="primary">+ Add to ledger</button>
 <dialog id="dlg"></dialog>
 <script>
 const $=s=>document.querySelector(s),now=()=>new Date().toISOString(),uid=()=>crypto.randomUUID?crypto.randomUUID():Date.now().toString(36)+Math.random().toString(36).slice(2);
@@ -55,7 +160,7 @@ function isbn13(raw){const s=raw.replace(/[\s-]/g,'').toUpperCase();
   const b='978'+s.slice(0,9);return b+(10-sum13(b)%10)%10}
  return null}
 
-/* catalog + retail price lookup */
+/* catalog + direct client-side price lookup */
 async function lookup(n){
  const gu='https://www.googleapis.com/books/v1/volumes?q=isbn:'+n,ou=`https://openlibrary.org/api/books?bibkeys=ISBN:${n}&format=json&jscmd=data`;
  const get=u=>fetch(u).then(r=>r.ok?r.json():Promise.reject(r.status));
@@ -89,44 +194,33 @@ async function lookup(n){
  prov.status=Object.keys(data).length?'catalog_retrieved_unverified':[g,o].some(x=>x.status=='rejected')?'lookup_failed':'not_found';
  return{data,prov,catalogObs}}
 
+function setValue(r,obs,extra){
+ const sorted=obs.map(o=>Number(o.price)).sort((a,b)=>a-b);
+ const refPrice=sorted.length>=3?sorted[1]:sorted[0];
+ const curCode=obs[0]?.currency||'USD';
+ const history=r.valuation?[...(r.valuation.history||[]),{...r.valuation,history:undefined}]:[];
+ r.valuation={marketReferenceValue:refPrice,currency:curCode,method:sorted.length>=3?'median_of_three_comparable_listings':'catalog_retail_reference',observedPrices:obs,conditionNormalized:false,valuationConfidence:sorted.length>=3?'medium':'low',lastValuationCheckedAt:now().slice(0,10),...extra,history};
+ r.value=refPrice;r.currency=curCode}
+
 async function addISBN(raw){
  const n=isbn13(raw);if(!n)return say('That is not a valid ISBN. Check the digits.');
  const books=state.doc.records.books,old=books.find(b=>isbn13(String(b.isbn||''))==n);
  if(old){if(confirm(`${old.title} is already in the ledger. Add another copy?`)){copy(old.id);changed()}return}
- say('Looking up '+n+' & price…');
+ say('Looking up '+n+' & catalog price…');
  const{data,prov,catalogObs}=await lookup(n);
  if(books.some(b=>isbn13(String(b.isbn||''))==n))return;
  const b={id:uid(),title:'Unidentified book '+n,author:'',isbn:raw.replace(/[\s-]/g,''),publisher:'',publicationDate:'',edition:'',format:'',pages:null,description:'',categories:[],subjects:[],value:null,currency:'USD',specialNotes:'',...data,isbn13:n,valuation:null,provenance:prov,addedAt:now()};
  b.category=b.categories[0]||'Uncategorized';
 
  if(catalogObs.length){
-  setValue(b,catalogObs,{method:'catalog_retail_reference',valuationConfidence:'low'});
+  setValue(b,catalogObs,{});
   prov.fields.value={source:'Google Books',url:catalogObs[0].url,retrievedAt:now(),classification:'Observation',verified:false};
  }
 
  books.push(b);copy(b.id);changed();
- const priceTag=b.value!=null?` (${b.currency} ${Number(b.value).toFixed(2)} catalog price)`:' (no catalog price listed)';
- say(prov.status=='catalog_retrieved_unverified'?'Added '+b.title+priceTag+'.':'Added without details ('+prov.status.replace('_',' ')+')'+priceTag+'.');
- await price(b,true)}
+ const priceTag=b.value!=null?` — ${b.currency} ${Number(b.value).toFixed(2)}`:' — no catalog price listed';
+ say(prov.status=='catalog_retrieved_unverified'?'Added '+b.title+priceTag+'.':'Added without details ('+prov.status.replace('_',' ')+')'+priceTag+'.')}
 const copy=id=>state.doc.records.copies.push({id:uid(),editionId:id,acquiredRecordAt:now()});
-
-/* prices */
-function setValue(r,obs,extra){
- const sorted=obs.map(o=>Number(o.price)).sort((a,b)=>a-b);
- const refPrice=sorted.length>=3?sorted[1]:sorted[0];
- const curCode=obs[0]?.currency||'USD';
- const history=r.valuation?[...(r.valuation.history||[]),{...r.valuation,history:undefined}]:[];
- r.valuation={marketReferenceValue:refPrice,currency:curCode,method:sorted.length>=3?'median_of_three_comparable_listings':'single_reference_listing',observedPrices:obs,conditionNormalized:false,valuationConfidence:sorted.length>=3?'medium':'low',lastValuationCheckedAt:now().slice(0,10),...extra,history};
- r.value=refPrice;r.currency=curCode}
-
-async function price(r,silentFallback=false){if(!silentFallback)say('Checking market prices…');
- try{const res=await fetch('api/prices?isbn='+(r.isbn13||isbn13(String(r.isbn))));
-  const j=await res.json().catch(()=>({}));
-  if(!res.ok||!j.observations)throw Error(j.detail||'price server not running');
-  (r.priceChecks||=[]).push(j);
-  if(j.observations.length<3){if(!silentFallback)say(`${r.title}: only ${j.observations.length} comparable listings, keeping ${r.value!=null?'$'+Number(r.value).toFixed(2):'no value'}.`)}
-  else{setValue(r,j.observations,{matchesFound:j.matchesFound,selection:j.selection});say(`${r.title}: $${r.value.toFixed(2)} from ${j.matchesFound} matching listings.`)}
-  changed()}catch(e){if(!silentFallback)say('Market prices not fetched: '+e.message)}}
 
 /* display */
 const days=f=>f.expirationDate?Math.round((new Date(f.expirationDate+'T00:00')-new Date().setHours(0,0,0,0))/864e5):null;
@@ -141,12 +235,12 @@ function render(){
  if(q)rows.sort((a,b)=>rank(a.r)-rank(b.r));
  const tot={};for(const x of rows){const v=Number(x.r.value);if(v&&!gone(x.r)){const k=(x.r.category||'Uncategorized')+' ('+(x.r.currency||'USD')+')';tot[k]=(tot[k]||0)+v*count(x)}}
  $('#totals').innerHTML=Object.entries(tot).map(([k,v])=>`<small class="val">${esc(k)}: ${v.toFixed(2)}</small>`).join('');
- $('#list').innerHTML=rows.map(x=>{const r=x.r,d=days(r);return`<div class="item" tabindex="0" data-id="${esc(r.id)}" data-lib="${esc(x.doc.library?.id)}">${web(r.cover)?`<img src="${esc(r.cover)}" alt="">`:''}<div><b class="t">${esc(r.title||r.name)}</b><small>${esc(r.author||r.brand)} ${count(x)>1?'× '+count(x):''} ${x.ro?'Owned by '+esc(x.owner)+', read-only':''}</small>${x.type=='food'&&d!==null?`<small class="${d<=7?'warn':''}">${gone(r)?r.status:d<0?'Expired':d==0?'Expires today':'Expires in '+d+' days'}</small>`:''}</div><span class="val">${r.value!=null?esc((r.currency&&r.currency!='USD'?r.currency+' ':'$')+Number(r.value).toFixed(2)):''}</span></div>`}).join('')||'<p>Nothing here yet. Choose “Add to ledger” to scan a book or enter food.</p>'}
+ $('#list').innerHTML=rows.map(x=>{const r=x.r,d=days(r);return`<div class="item" tabindex="0" data-id="${esc(r.id)}" data-lib="${esc(x.doc.library?.id)}">${web(r.cover)?`<img src="${esc(r.cover)}" alt="">`:''}<div><b class="t">${esc(r.title||r.name)}</b><small>${esc(r.author||r.brand)} ${count(x)>1?'× '+count(x):''} ${x.ro?'· Owned by '+esc(x.owner)+' (read-only)':''}</small>${x.type=='food'&&d!==null?`<small class="${d<=7?'warn':''}">${gone(r)?r.status:d<0?'Expired':d==0?'Expires today':'Expires in '+d+' days'}</small>`:''}</div><span class="val">${r.value!=null?esc((r.currency&&r.currency!='USD'?r.currency+' ':'$')+Number(r.value).toFixed(2)):''}</span></div>`}).join('')||'<p style="color:var(--mute);text-align:center;padding:24px 0">Nothing here yet. Tap “+ Add to ledger” to scan a book or log food.</p>'}
 
 /* dialogs */
-function show(html){$('#dlg').innerHTML=html+'<div class="row"><button data-close>Close</button></div>';if(!$('#dlg').open)$('#dlg').showModal()}
+function show(html){$('#dlg').innerHTML=html+'<div class="row" style="justify-content:flex-end;margin-top:14px"><button data-close>Close</button></div>';if(!$('#dlg').open)$('#dlg').showModal()}
 const field=(k,l,v,t='text')=>`<label>${l}<input name="${k}" type="${t}" value="${esc(Array.isArray(v)?v.join(', '):v)}" ${t=='number'?'step="any" min="0"':''}></label>`;
-function addMenu(){show(`<h2>Add to ledger</h2><div class="row"><button id="cam" class="primary">Scan barcodes</button><button id="food">Add food</button></div><div id="reader"></div><form id="manual">${field('isbn','Or type an ISBN','')}<div class="row"><button>Add book</button></div></form><p id="scanmsg" role="status"></p>`)}
+function addMenu(){show(`<h2>Add to ledger</h2><div class="row"><button id="cam" class="primary">Scan barcodes</button><button id="food">Add food</button></div><div id="reader"></div><form id="manual">${field('isbn','Or type an ISBN','')}<div class="row"><button class="primary">Add book</button></div></form><p id="scanmsg" role="status"></p>`)}
 async function scan(){
  if(scanner)return;if(!window.Html5Qrcode)return say('Scanner did not load. Type the ISBN.');
  scanner=new Html5Qrcode('reader',{formatsToSupport:[Html5QrcodeSupportedFormats.EAN_13],verbose:false});
@@ -165,8 +259,8 @@ function edit(r,type,ro){cur={r,type,isNew:!r.id};
  const book=type=='books',v=r.valuation;
  show(`<h2>${esc(r.title||'New food item')}</h2><form id="edit">${(book?BF:FF).map(([k,l,t])=>field(k,l,r[k]??(k=='title'?r.name:'')??'',t)).join('')}
  ${book?'':`<label>Status<select name="status">${['In stock','Consumed','Discarded'].map(s=>`<option ${r.status==s?'selected':''}>${s}</option>`).join('')}</select></label>`}
- <div class="row"><button class="primary">Save changes</button>${r.id?'<button type="button" id="del">Delete</button>':''}${book?'<button type="button" id="retry">Retry lookup</button>':''}</div></form>
- ${book?`<form id="price"><h2>Market value</h2><p>${v?`${esc(v.currency||'USD')} ${esc(Number(v.marketReferenceValue).toFixed(2))} (${esc(v.method)} from ${v.observedPrices?.length} source${v.observedPrices?.length===1?'':'s'}, checked ${esc(v.lastValuationCheckedAt)}).`:'No value yet.'}  <a class="btn" target="_blank" rel="noopener" href="https://www.abebooks.com/servlet/SearchResults?isbn=${encodeURIComponent(r.isbn13||r.isbn)}">Look on AbeBooks</a></p><button type="button" id="fetch" class="primary">Fetch prices</button><details><summary>Enter three listings by hand</summary>
+ <div class="row"><button class="primary">Save changes</button>${r.id?'<button type="button" id="del">Delete</button>':''}${book?'<button type="button" id="retry">Refresh catalog & price</button>':''}</div></form>
+ ${book?`<form id="price"><h2 style="margin-top:16px">Market value</h2><p style="font-size:14px">${v?`${esc(v.currency||'USD')} ${esc(Number(v.marketReferenceValue).toFixed(2))} (${esc(v.method)} from ${v.observedPrices?.length} source${v.observedPrices?.length===1?'':'s'}, checked ${esc(v.lastValuationCheckedAt)}).`:'No catalog price found yet.'} <a class="btn" target="_blank" rel="noopener" href="https://www.abebooks.com/servlet/SearchResults?isbn=${encodeURIComponent(r.isbn13||r.isbn)}">Look on AbeBooks</a></p><details><summary>Enter three used-market listings by hand</summary>
  ${[0,1,2].map(i=>`<fieldset><legend>Listing ${i+1}</legend>${field('price'+i,'Price (USD)','','number')}${field('condition'+i,'Condition','')}${field('seller'+i,'Seller','')}${field('marketplace'+i,'Marketplace','')}${field('url'+i,'Listing URL','','url')}</fieldset>`).join('')}<button class="primary">Save valuation</button></details></form>`:''}`)}
 
 document.addEventListener('submit',e=>{e.preventDefault();const f=e.target,d=Object.fromEntries(new FormData(f)),{r,type,isNew}=cur||{};
@@ -189,12 +283,12 @@ document.addEventListener('click',async e=>{const t=e.target,d=t.dataset,item=t.
  else if(t.id=='cam')scan();
  else if(t.id=='food'){await stop();edit({},'food')}
  else if(t.id=='del'&&confirm('Delete this record? This cannot be undone.')){const R=state.doc.records;R[cur.type]=R[cur.type].filter(x=>x!==cur.r);R.copies=R.copies.filter(c=>c.editionId!=cur.r.id);R.editions=R.editions.filter(x=>x.id!=cur.r.id);changed();$('#dlg').close()}
- else if(t.id=='retry'){const r=cur.r;t.textContent='Looking up…';const{data,prov,catalogObs}=await lookup(r.isbn13||isbn13(String(r.isbn))||r.isbn);
+ else if(t.id=='retry'){const r=cur.r;t.textContent='Refreshing…';const{data,prov,catalogObs}=await lookup(r.isbn13||isbn13(String(r.isbn))||r.isbn);
   const p=r.provenance||={},F=p.fields||={};
   for(const k in data)if(!r[k]||r[k].length===0||String(r[k]).startsWith('Unidentified')){r[k]=data[k];F[k]=prov.fields[k]}
-  if(catalogObs.length&&r.value==null){setValue(r,catalogObs,{method:'catalog_retail_reference',valuationConfidence:'low'});F.value={source:'Google Books',url:catalogObs[0].url,retrievedAt:now(),classification:'Observation',verified:false}}
-  (p.lookups||=[]).push(prov);p.status=prov.status;changed();edit(r,'books')}
- else if(t.id=='fetch'){const r=cur.r;t.textContent='Fetching…';await price(r,false);edit(r,'books');$('#dlg h2').insertAdjacentHTML('afterend','<p>'+esc($('#msg').textContent)+'</p>')}
+  if(catalogObs.length){setValue(r,catalogObs,{});F.value={source:'Google Books',url:catalogObs[0].url,retrievedAt:now(),classification:'Observation',verified:false}}
+  (p.lookups||=[]).push(prov);p.status=prov.status;changed();edit(r,'books');
+  say(catalogObs.length?`${r.title}: updated to ${catalogObs[0].currency} ${catalogObs[0].price.toFixed(2)}.`:`${r.title}: no catalog price listed.`)}
  else if(d.x)download(d.x);
  else if(item){const x=all().find(x=>x.r.id==item.dataset.id&&String(x.doc.library?.id)==item.dataset.lib);x&&edit(x.r,x.type,x.ro)}});
 document.addEventListener('keydown',e=>{if(e.key=='Enter'&&e.target.matches('.item'))e.target.click()});
