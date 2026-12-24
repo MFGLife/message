@@ -55,14 +55,30 @@ function isbn13(raw){const s=raw.replace(/[\s-]/g,'').toUpperCase();
   const b='978'+s.slice(0,9);return b+(10-sum13(b)%10)%10}
  return null}
 
-/* catalog lookup */
+/* catalog + retail price lookup */
 async function lookup(n){
  const gu='https://www.googleapis.com/books/v1/volumes?q=isbn:'+n,ou=`https://openlibrary.org/api/books?bibkeys=ISBN:${n}&format=json&jscmd=data`;
  const get=u=>fetch(u).then(r=>r.ok?r.json():Promise.reject(r.status));
  const [g,o]=await Promise.allSettled([get(gu),get(ou)]);
- const G=g.value?.items?.map(i=>i.volumeInfo).find(v=>v.industryIdentifiers?.some(x=>x.identifier==n));
+ const gItem=g.value?.items?.find(i=>i.volumeInfo?.industryIdentifiers?.some(x=>x.identifier==n))||g.value?.items?.[0];
+ const G=gItem?.volumeInfo,S=gItem?.saleInfo;
  const O=o.value?.['ISBN:'+n];
  const names=a=>a?.map(x=>x.name||x).join(', ');
+
+ const gPrice=S?.retailPrice||S?.listPrice;
+ const catalogObs=gPrice?.amount>0?[{
+  price:Number(gPrice.amount),
+  currency:gPrice.currencyCode||'USD',
+  priceType:S.retailPrice?'retail':'list',
+  condition:'New (Catalog)',
+  seller:'Google Play Books',
+  marketplace:'Google Books API',
+  url:S.buyLink||G?.infoLink||gu,
+  shippingIncluded:false,
+  classification:'Observation',
+  enteredBy:'google_books_api'
+ }]:[];
+
  const sets=[['Google Books',gu,G&&{title:[G.title,G.subtitle].filter(Boolean).join(': '),author:names(G.authors),publisher:G.publisher,publicationDate:G.publishedDate,pages:G.pageCount,description:G.description,categories:G.categories,cover:G.imageLinks?.thumbnail?.replace('http:','https:')}],
   ['Open Library',ou,O&&{title:[O.title,O.subtitle].filter(Boolean).join(': '),author:names(O.authors),publisher:names(O.publishers),publicationDate:O.publish_date,pages:O.number_of_pages,subjects:O.subjects?.map(x=>x.name).slice(0,20),cover:O.cover?.medium}]];
  const data={},prov={fields:{},conflicts:[],raw:{}};
@@ -71,20 +87,46 @@ async function lookup(n){
    if(data[k]===undefined){data[k]=v;prov.fields[k]={source,url,retrievedAt:now(),classification:'Observation',verified:false}}
    else if(String(data[k]).toLowerCase()!=String(v).toLowerCase()&&k!='cover')prov.conflicts.push({field:k,value:v,source,url})}}
  prov.status=Object.keys(data).length?'catalog_retrieved_unverified':[g,o].some(x=>x.status=='rejected')?'lookup_failed':'not_found';
- return{data,prov}}
+ return{data,prov,catalogObs}}
 
 async function addISBN(raw){
  const n=isbn13(raw);if(!n)return say('That is not a valid ISBN. Check the digits.');
  const books=state.doc.records.books,old=books.find(b=>isbn13(String(b.isbn||''))==n);
  if(old){if(confirm(`${old.title} is already in the ledger. Add another copy?`)){copy(old.id);changed()}return}
- say('Looking up '+n+'…');
- const{data,prov}=await lookup(n);
+ say('Looking up '+n+' & price…');
+ const{data,prov,catalogObs}=await lookup(n);
  if(books.some(b=>isbn13(String(b.isbn||''))==n))return;
  const b={id:uid(),title:'Unidentified book '+n,author:'',isbn:raw.replace(/[\s-]/g,''),publisher:'',publicationDate:'',edition:'',format:'',pages:null,description:'',categories:[],subjects:[],value:null,currency:'USD',specialNotes:'',...data,isbn13:n,valuation:null,provenance:prov,addedAt:now()};
  b.category=b.categories[0]||'Uncategorized';
+
+ if(catalogObs.length){
+  setValue(b,catalogObs,{method:'catalog_retail_reference',valuationConfidence:'low'});
+  prov.fields.value={source:'Google Books',url:catalogObs[0].url,retrievedAt:now(),classification:'Observation',verified:false};
+ }
+
  books.push(b);copy(b.id);changed();
- say(prov.status=='catalog_retrieved_unverified'?'Added '+b.title+'. Check the edition against your copy.':'Added without details ('+prov.status.replace('_',' ')+'). Tap it to fill in or retry.')}
+ const priceTag=b.value!=null?` (${b.currency} ${Number(b.value).toFixed(2)} catalog price)`:' (no catalog price listed)';
+ say(prov.status=='catalog_retrieved_unverified'?'Added '+b.title+priceTag+'.':'Added without details ('+prov.status.replace('_',' ')+')'+priceTag+'.');
+ await price(b,true)}
 const copy=id=>state.doc.records.copies.push({id:uid(),editionId:id,acquiredRecordAt:now()});
+
+/* prices */
+function setValue(r,obs,extra){
+ const sorted=obs.map(o=>Number(o.price)).sort((a,b)=>a-b);
+ const refPrice=sorted.length>=3?sorted[1]:sorted[0];
+ const curCode=obs[0]?.currency||'USD';
+ const history=r.valuation?[...(r.valuation.history||[]),{...r.valuation,history:undefined}]:[];
+ r.valuation={marketReferenceValue:refPrice,currency:curCode,method:sorted.length>=3?'median_of_three_comparable_listings':'single_reference_listing',observedPrices:obs,conditionNormalized:false,valuationConfidence:sorted.length>=3?'medium':'low',lastValuationCheckedAt:now().slice(0,10),...extra,history};
+ r.value=refPrice;r.currency=curCode}
+
+async function price(r,silentFallback=false){if(!silentFallback)say('Checking market prices…');
+ try{const res=await fetch('api/prices?isbn='+(r.isbn13||isbn13(String(r.isbn))));
+  const j=await res.json().catch(()=>({}));
+  if(!res.ok||!j.observations)throw Error(j.detail||'price server not running');
+  (r.priceChecks||=[]).push(j);
+  if(j.observations.length<3){if(!silentFallback)say(`${r.title}: only ${j.observations.length} comparable listings, keeping ${r.value!=null?'$'+Number(r.value).toFixed(2):'no value'}.`)}
+  else{setValue(r,j.observations,{matchesFound:j.matchesFound,selection:j.selection});say(`${r.title}: $${r.value.toFixed(2)} from ${j.matchesFound} matching listings.`)}
+  changed()}catch(e){if(!silentFallback)say('Market prices not fetched: '+e.message)}}
 
 /* display */
 const days=f=>f.expirationDate?Math.round((new Date(f.expirationDate+'T00:00')-new Date().setHours(0,0,0,0))/864e5):null;
@@ -99,7 +141,7 @@ function render(){
  if(q)rows.sort((a,b)=>rank(a.r)-rank(b.r));
  const tot={};for(const x of rows){const v=Number(x.r.value);if(v&&!gone(x.r)){const k=(x.r.category||'Uncategorized')+' ('+(x.r.currency||'USD')+')';tot[k]=(tot[k]||0)+v*count(x)}}
  $('#totals').innerHTML=Object.entries(tot).map(([k,v])=>`<small class="val">${esc(k)}: ${v.toFixed(2)}</small>`).join('');
- $('#list').innerHTML=rows.map(x=>{const r=x.r,d=days(r);return`<div class="item" tabindex="0" data-id="${esc(r.id)}" data-lib="${esc(x.doc.library?.id)}">${web(r.cover)?`<img src="${esc(r.cover)}" alt="">`:''}<div><b class="t">${esc(r.title||r.name)}</b><small>${esc(r.author||r.brand)} ${count(x)>1?'× '+count(x):''} ${x.ro?'Owned by '+esc(x.owner)+', read-only':''}</small>${x.type=='food'&&d!==null?`<small class="${d<=7?'warn':''}">${gone(r)?r.status:d<0?'Expired':d==0?'Expires today':'Expires in '+d+' days'}</small>`:''}</div><span class="val">${r.value?esc(Number(r.value).toFixed(2)):''}</span></div>`}).join('')||'<p>Nothing here yet. Choose “Add to ledger” to scan a book or enter food.</p>'}
+ $('#list').innerHTML=rows.map(x=>{const r=x.r,d=days(r);return`<div class="item" tabindex="0" data-id="${esc(r.id)}" data-lib="${esc(x.doc.library?.id)}">${web(r.cover)?`<img src="${esc(r.cover)}" alt="">`:''}<div><b class="t">${esc(r.title||r.name)}</b><small>${esc(r.author||r.brand)} ${count(x)>1?'× '+count(x):''} ${x.ro?'Owned by '+esc(x.owner)+', read-only':''}</small>${x.type=='food'&&d!==null?`<small class="${d<=7?'warn':''}">${gone(r)?r.status:d<0?'Expired':d==0?'Expires today':'Expires in '+d+' days'}</small>`:''}</div><span class="val">${r.value!=null?esc((r.currency&&r.currency!='USD'?r.currency+' ':'$')+Number(r.value).toFixed(2)):''}</span></div>`}).join('')||'<p>Nothing here yet. Choose “Add to ledger” to scan a book or enter food.</p>'}
 
 /* dialogs */
 function show(html){$('#dlg').innerHTML=html+'<div class="row"><button data-close>Close</button></div>';if(!$('#dlg').open)$('#dlg').showModal()}
@@ -115,7 +157,7 @@ async function scan(){
 async function stop(){const s=scanner;scanner=null;if(s)try{await s.stop();s.clear()}catch(e){}}
 $('#dlg').addEventListener('close',stop);
 
-const BF=[['title','Title'],['author','Author'],['publisher','Publisher'],['publicationDate','Publication date'],['copyrightYears','Copyright years'],['edition','Edition'],['format','Format'],['pages','Pages'],['category','Category'],['categories','All categories'],['subjects','Subjects'],['themes','Themes'],['description','Description'],['specialNotes','Special notes']];
+const BF=[['title','Title'],['author','Author'],['publisher','Publisher'],['publicationDate','Publication date'],['copyrightYears','Copyright years'],['edition','Edition'],['format','Format'],['pages','Pages'],['category','Category'],['categories','All categories'],['subjects','Subjects'],['themes','Themes'],['description','Description'],['specialNotes','Special notes'],['value','Current value','number']];
 const FF=[['title','Item name'],['brand','Brand'],['category','Category'],['quantity','Quantity'],['unit','Unit'],['purchaseDate','Purchased','date'],['expirationDate','Expires or use by','date'],['bestBeforeDate','Best before','date'],['openedDate','Opened','date'],['storageLocation','Storage location'],['value','Current value','number']];
 let cur=null;
 function edit(r,type,ro){cur={r,type,isNew:!r.id};
@@ -124,16 +166,14 @@ function edit(r,type,ro){cur={r,type,isNew:!r.id};
  show(`<h2>${esc(r.title||'New food item')}</h2><form id="edit">${(book?BF:FF).map(([k,l,t])=>field(k,l,r[k]??(k=='title'?r.name:'')??'',t)).join('')}
  ${book?'':`<label>Status<select name="status">${['In stock','Consumed','Discarded'].map(s=>`<option ${r.status==s?'selected':''}>${s}</option>`).join('')}</select></label>`}
  <div class="row"><button class="primary">Save changes</button>${r.id?'<button type="button" id="del">Delete</button>':''}${book?'<button type="button" id="retry">Retry lookup</button>':''}</div></form>
- ${book?`<form id="price"><h2>Market value</h2><p>${v?`Median ${esc(v.marketReferenceValue)} from ${v.observedPrices?.length} listings, checked ${esc(v.lastValuationCheckedAt)}.`:'No value yet.'} Enter three asking prices without shipping. <a class="btn" target="_blank" rel="noopener" href="https://www.abebooks.com/servlet/SearchResults?isbn=${encodeURIComponent(r.isbn13||r.isbn)}">Find listings</a></p>
- ${[0,1,2].map(i=>`<fieldset><legend>Listing ${i+1}</legend>${field('price'+i,'Price (USD)','','number')}${field('condition'+i,'Condition','')}${field('seller'+i,'Seller','')}${field('marketplace'+i,'Marketplace','')}${field('url'+i,'Listing URL','','url')}</fieldset>`).join('')}<button class="primary">Save valuation</button></form>`:''}`)}
+ ${book?`<form id="price"><h2>Market value</h2><p>${v?`${esc(v.currency||'USD')} ${esc(Number(v.marketReferenceValue).toFixed(2))} (${esc(v.method)} from ${v.observedPrices?.length} source${v.observedPrices?.length===1?'':'s'}, checked ${esc(v.lastValuationCheckedAt)}).`:'No value yet.'}  <a class="btn" target="_blank" rel="noopener" href="https://www.abebooks.com/servlet/SearchResults?isbn=${encodeURIComponent(r.isbn13||r.isbn)}">Look on AbeBooks</a></p><button type="button" id="fetch" class="primary">Fetch prices</button><details><summary>Enter three listings by hand</summary>
+ ${[0,1,2].map(i=>`<fieldset><legend>Listing ${i+1}</legend>${field('price'+i,'Price (USD)','','number')}${field('condition'+i,'Condition','')}${field('seller'+i,'Seller','')}${field('marketplace'+i,'Marketplace','')}${field('url'+i,'Listing URL','','url')}</fieldset>`).join('')}<button class="primary">Save valuation</button></details></form>`:''}`)}
 
 document.addEventListener('submit',e=>{e.preventDefault();const f=e.target,d=Object.fromEntries(new FormData(f)),{r,type,isNew}=cur||{};
  if(f.id=='manual'){addISBN(d.isbn).then(()=>{const m=$('#scanmsg');if(m)m.textContent=$('#msg').textContent});f.reset();return}
  if(f.id=='price'){const obs=[0,1,2].map(i=>({price:parseFloat(d['price'+i]),condition:d['condition'+i],seller:d['seller'+i],marketplace:d['marketplace'+i],url:d['url'+i],shippingIncluded:false,classification:'Observation',enteredBy:'user'})).filter(o=>o.price>0&&o.seller&&o.marketplace&&o.condition&&web(o.url));
   if(obs.length<3)return alert('A value needs three listings, each with price, condition, seller, marketplace and URL.');
-  const median=obs.map(o=>o.price).sort((a,b)=>a-b)[1],history=r.valuation?[...(r.valuation.history||[]),{...r.valuation,history:undefined}]:[];
-  r.valuation={marketReferenceValue:median,currency:'USD',method:'median_of_three_comparable_listings',observedPrices:obs,conditionNormalized:false,valuationConfidence:'medium',lastValuationCheckedAt:now().slice(0,10),history};
-  r.value=median;r.currency='USD'}
+  setValue(r,obs,{})}
  else{if(!d.title.trim())return alert('Add a name first.');
   for(const [k,val] of Object.entries(d)){const list=['categories','subjects','themes','copyrightYears'].includes(k),nv=list?val.split(',').map(s=>s.trim()).filter(Boolean):['value','pages'].includes(k)?(val===''?null:+val):val;
    if(String(r[k]??'')==String(nv??''))continue;
@@ -149,10 +189,12 @@ document.addEventListener('click',async e=>{const t=e.target,d=t.dataset,item=t.
  else if(t.id=='cam')scan();
  else if(t.id=='food'){await stop();edit({},'food')}
  else if(t.id=='del'&&confirm('Delete this record? This cannot be undone.')){const R=state.doc.records;R[cur.type]=R[cur.type].filter(x=>x!==cur.r);R.copies=R.copies.filter(c=>c.editionId!=cur.r.id);R.editions=R.editions.filter(x=>x.id!=cur.r.id);changed();$('#dlg').close()}
- else if(t.id=='retry'){const r=cur.r;t.textContent='Looking up…';const{data,prov}=await lookup(r.isbn13||isbn13(String(r.isbn))||r.isbn);
+ else if(t.id=='retry'){const r=cur.r;t.textContent='Looking up…';const{data,prov,catalogObs}=await lookup(r.isbn13||isbn13(String(r.isbn))||r.isbn);
   const p=r.provenance||={},F=p.fields||={};
   for(const k in data)if(!r[k]||r[k].length===0||String(r[k]).startsWith('Unidentified')){r[k]=data[k];F[k]=prov.fields[k]}
+  if(catalogObs.length&&r.value==null){setValue(r,catalogObs,{method:'catalog_retail_reference',valuationConfidence:'low'});F.value={source:'Google Books',url:catalogObs[0].url,retrievedAt:now(),classification:'Observation',verified:false}}
   (p.lookups||=[]).push(prov);p.status=prov.status;changed();edit(r,'books')}
+ else if(t.id=='fetch'){const r=cur.r;t.textContent='Fetching…';await price(r,false);edit(r,'books');$('#dlg h2').insertAdjacentHTML('afterend','<p>'+esc($('#msg').textContent)+'</p>')}
  else if(d.x)download(d.x);
  else if(item){const x=all().find(x=>x.r.id==item.dataset.id&&String(x.doc.library?.id)==item.dataset.lib);x&&edit(x.r,x.type,x.ro)}});
 document.addEventListener('keydown',e=>{if(e.key=='Enter'&&e.target.matches('.item'))e.target.click()});
