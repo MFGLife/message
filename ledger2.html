@@ -15,6 +15,7 @@
   --accent:#3a6b4c;
   --accent-soft:#d5e6d1;
   --sun:#9c6644;
+  --sun-soft:#f6e8dc;
   --warn:#a44a3f;
   --shadow:0 6px 20px rgba(31,51,38,0.07);
   color-scheme:light;
@@ -47,7 +48,19 @@ main{
   main{margin:10px;padding:14px 16px;border-radius:14px}
 }
 h1,h2,b.t{font-family:"Iowan Old Style",Palatino,Georgia,serif;font-weight:600;color:var(--ink)}
-h1{margin:0 0 12px;font-size:1.65rem;letter-spacing:-0.01em}
+.hdr{display:flex;align-items:baseline;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-bottom:10px}
+h1{margin:0;font-size:1.65rem;letter-spacing:-0.01em}
+#home-name{
+  font-size:13px;
+  font-weight:600;
+  color:var(--accent);
+  background:var(--accent-soft);
+  border:1px solid rgba(58,107,76,0.25);
+  border-radius:999px;
+  padding:3px 11px;
+  cursor:pointer;
+}
+#home-name:hover{background:#c6ddc0}
 h2{margin:0 0 10px;font-size:1.3rem}
 input,select,textarea,button,.btn{
   font:inherit;
@@ -89,14 +102,26 @@ button:hover,.btn:hover{background:var(--accent-soft);border-color:var(--accent)
   cursor:pointer;
   transition:background .15s ease,border-color .15s ease,transform .1s ease,box-shadow .15s ease;
 }
+.item.dup{border-color:rgba(156,102,68,0.55);background:#fcfaf6}
 .item:hover{background:var(--card-hover);border-color:var(--accent);box-shadow:0 3px 10px rgba(31,51,38,0.06);transform:translateY(-1px)}
 .item img{width:44px;height:64px;object-fit:cover;border-radius:6px;box-shadow:0 2px 6px rgba(31,51,38,0.12);flex-shrink:0}
 .item div{flex:1;min-width:0}
 b.t{font-size:1.05rem;display:block;line-height:1.25}
 small{color:var(--mute);display:block;font-size:12.5px}
 .badge{display:inline-block;background:var(--accent-soft);color:var(--accent);padding:1px 7px;border-radius:999px;font-size:11.5px;font-weight:600;margin-left:4px}
+.badge.dup{background:var(--sun-soft);color:var(--sun);border:1px solid rgba(156,102,68,0.3)}
 .warn{color:var(--warn);font-weight:600}
 .val{font-variant-numeric:tabular-nums;white-space:nowrap;font-weight:600;color:var(--accent);font-size:15px}
+.audit-box{
+  background:var(--sun-soft);
+  border:1px solid rgba(156,102,68,0.4);
+  border-radius:12px;
+  padding:12px;
+  margin-bottom:14px;
+  font-size:13.5px;
+}
+.audit-box b{color:var(--sun)}
+.audit-box ul{margin:6px 0 0;padding-left:18px}
 
 /* Bottom logo FAB & slide-up submenu */
 #fab{
@@ -157,7 +182,10 @@ fieldset{border:1px solid var(--rule);border-radius:10px;margin:10px 0;padding:1
 legend{color:var(--accent);font-size:13px;font-weight:600;padding:0 6px}
 details summary{cursor:pointer;color:var(--accent);font-size:14px;font-weight:500;margin-top:10px}
 </style></head><body><main>
-<h1>AXM household ledger</h1>
+<div class="hdr">
+  <h1>AXM household ledger</h1>
+  <button type="button" id="home-name" title="Click to rename this household / library">My household</button>
+</div>
 <input id="q" type="search" placeholder="Search title, author, subject, description…">
 <div id="msg" role="status"></div>
 <div id="status-bar"><div id="totals"></div><span id="view-note"></span></div>
@@ -232,6 +260,17 @@ try{
   };
   r.onerror=()=>say('Storage unavailable. Export before closing.');
 }catch(e){say('Storage unavailable. Export before closing.')}
+
+/* Household / library rename at top */
+$('#home-name').addEventListener('click',()=>{
+  const current=state.doc.library?.name||'My household';
+  const next=prompt('Name this household / library (shown at the top & used when sharing):',current);
+  if(next!==null&&next.trim()){
+    state.doc.library={...state.doc.library,name:next.trim()};
+    changed();
+    say('Library renamed to "'+next.trim()+'".');
+  }
+});
 
 /* FAB submenu toggle */
 function toggleMenu(force){
@@ -355,14 +394,14 @@ async function addISBN(raw){
   const n=isbn13(raw);
   if(!n)return say('That is not a valid ISBN. Check the digits.');
   const books=state.doc.records.books;
-  const old=books.find(b=>isbn13(String(b.isbn||''))==n);
+  const old=books.find(b=>isbn13(String(b.isbn13||b.isbn||''))==n);
   if(old){
     if(confirm(`${old.title} is already in the ledger. Add another copy?`)){copy(old.id);changed()}
     return;
   }
   say('Looking up '+n+' & catalog price…');
   const{data,prov,catalogObs}=await lookup(n);
-  if(books.some(b=>isbn13(String(b.isbn||''))==n))return;
+  if(books.some(b=>isbn13(String(b.isbn13||b.isbn||''))==n))return;
   const b={
     id:uid(),
     title:'Unidentified book '+n,
@@ -397,14 +436,48 @@ async function addISBN(raw){
 }
 const copy=id=>state.doc.records.copies.push({id:uid(),editionId:id,acquiredRecordAt:now()});
 
-/* Display helpers */
+/* Display helpers + ISBN duplicate merging (picks highest price) */
 const days=f=>f.expirationDate?Math.round((new Date(f.expirationDate+'T00:00')-new Date().setHours(0,0,0,0))/864e5):null;
 const gone=f=>['Consumed','Discarded'].includes(f.status);
-function all(){
+const countCopies=(doc,id)=>(doc.records.copies||[]).filter(c=>c.editionId==id).length||1;
+
+function allRaw(){
   return[{doc:state.doc},...state.shared.map(doc=>({doc,ro:1}))]
-    .flatMap(({doc,ro})=>['books','food'].flatMap(type=>(doc.records[type]||[]).map(r=>({r,type,ro,doc,owner:doc.library?.name||'Shared'}))));
+    .flatMap(({doc,ro})=>['books','food'].flatMap(type=>(doc.records[type]||[]).map(r=>({r,type,ro,doc,owner:doc.library?.name||'Shared',copies:type==='books'?countCopies(doc,r.id):1}))));
 }
-const count=x=>x.type=='books'?(x.doc.records.copies||[]).filter(c=>c.editionId==x.r.id).length||1:1;
+
+function all(){
+  const raw=allRaw();
+  const byIsbn=new Map();
+  const merged=[];
+  for(const x of raw){
+    if(x.type!=='books'){merged.push({...x,dupSources:[],isDuplicate:false,totalCopies:1,displayValue:x.r.value,displayCurrency:x.r.currency||'USD'});continue}
+    const key=isbn13(String(x.r.isbn13||x.r.isbn||''))||String(x.r.isbn13||x.r.isbn||'').trim();
+    if(!key){merged.push({...x,dupSources:[x],isDuplicate:false,totalCopies:x.copies,displayValue:x.r.value,displayCurrency:x.r.currency||'USD'});continue}
+    if(!byIsbn.has(key)){
+      const entry={...x,dupSources:[x],isDuplicate:false,totalCopies:x.copies,displayValue:Number(x.r.value)||null,displayCurrency:x.r.currency||'USD'};
+      byIsbn.set(key,entry);
+      merged.push(entry);
+    }else{
+      const entry=byIsbn.get(key);
+      entry.dupSources.push(x);
+      entry.isDuplicate=true;
+      entry.totalCopies+=x.copies;
+      // Highest price wins when merging duplicates
+      const candVal=Number(x.r.value);
+      const curVal=Number(entry.displayValue);
+      if(isFinite(candVal)&&candVal>0&&(!isFinite(curVal)||candVal>curVal)){
+        entry.displayValue=candVal;
+        entry.displayCurrency=x.r.currency||'USD';
+      }
+      // Prefer local record as editable primary if present
+      if(entry.ro&&!x.ro){
+        entry.r=x.r;entry.doc=x.doc;entry.ro=0;entry.owner=x.owner;
+      }
+    }
+  }
+  return merged;
+}
 
 function getRandomRank(id){
   const key=id+'::'+sampleSeed;
@@ -413,33 +486,40 @@ function getRandomRank(id){
 }
 
 function render(){
+  $('#home-name').textContent=state.doc.library?.name||'My household';
   const mf=$('#menu-filters');
   if(mf){
-    mf.innerHTML=['Everything','Books','Refrigerator','Expiring soon']
+    mf.innerHTML=['Everything','Books','Duplicates','Refrigerator','Expiring soon']
       .map(f=>`<button type="button" data-f="${f}" class="${f==filter?'on':''}">${f}</button>`).join('');
   }
+  const mergedAll=all();
   const catSel=$('#cat');
   if(catSel){
-    const cats=[...new Set(all().map(x=>x.r.category).filter(Boolean))].sort();
+    const cats=[...new Set(mergedAll.map(x=>x.r.category).filter(Boolean))].sort();
     catSel.innerHTML=`<option value="">All categories</option>`+cats.map(c=>`<option ${c==category?'selected':''}>${esc(c)}</option>`).join('');
   }
 
   const q=$('#q').value.trim().toLowerCase();
-  const rank=r=>[r.title||r.name,r.description,r.author||r.brand,[r.category,r.categories,r.subjects,r.condition].join(' '),JSON.stringify(r)]
-    .findIndex(v=>String(v||'').toLowerCase().includes(q));
+  const rank=x=>{
+    const r=x.r;
+    const owners=x.dupSources?.map(s=>s.owner).join(' ')||x.owner;
+    return[r.title||r.name,r.description,r.author||r.brand,[r.category,r.categories,r.subjects,r.condition,owners].join(' '),JSON.stringify(r)]
+      .findIndex(v=>String(v||'').toLowerCase().includes(q));
+  };
 
-  const fullList=all().filter(x=>{
+  const fullList=mergedAll.filter(x=>{
     const d=days(x.r);
     return(filter!='Books'||x.type=='books')
+      &&(filter!='Duplicates'||x.isDuplicate)
       &&(filter!='Refrigerator'||x.type=='food')
       &&(filter!='Expiring soon'||(x.type=='food'&&!gone(x.r)&&d!==null&&d<=7))
       &&(!category||x.r.category==category)
-      &&(!q||rank(x.r)>=0);
+      &&(!q||rank(x)>=0);
   });
 
   let rows=fullList;
   if(q){
-    rows.sort((a,b)=>rank(a.r)-rank(b.r));
+    rows.sort((a,b)=>rank(a)-rank(b));
     $('#view-note').textContent=`${rows.length} match${rows.length===1?'':'es'}`;
   }else if(filter==='Everything'&&!category){
     const expiring=fullList.filter(x=>x.type==='food'&&!gone(x.r)&&days(x.r)!==null&&days(x.r)<=7)
@@ -455,24 +535,30 @@ function render(){
 
   const tot={};
   for(const x of fullList){
-    const v=Number(x.r.value);
+    const v=Number(x.displayValue??x.r.value);
     if(v&&!gone(x.r)){
-      const k=(x.r.category||'Uncategorized')+' ('+(x.r.currency||'USD')+')';
-      tot[k]=(tot[k]||0)+v*count(x);
+      const curCode=x.displayCurrency||x.r.currency||'USD';
+      const k=(x.r.category||'Uncategorized')+' ('+curCode+')';
+      tot[k]=(tot[k]||0)+v*(x.totalCopies||1);
     }
   }
   $('#totals').innerHTML=Object.entries(tot).map(([k,v])=>`<small class="val">${esc(k)}: ${v.toFixed(2)}</small>`).join('');
 
   $('#list').innerHTML=rows.map(x=>{
     const r=x.r,d=days(r),img=safeImg(r.cover);
-    return`<div class="item" tabindex="0" data-id="${esc(r.id)}" data-lib="${esc(x.doc.library?.id)}">
+    const val=x.displayValue??r.value;
+    const curCode=x.displayCurrency||r.currency||'USD';
+    const ownerLabel=x.isDuplicate
+      ? [...new Set(x.dupSources.map(s=>s.owner))].join(' + ')
+      : (x.ro?'Owned by '+x.owner+' (read-only)':'');
+    return`<div class="item${x.isDuplicate?' dup':''}" tabindex="0" data-id="${esc(r.id)}" data-lib="${esc(x.doc.library?.id)}">
       ${img?`<img src="${esc(img)}" alt="">`:''}
       <div>
         <b class="t">${esc(r.title||r.name)}</b>
-        <small>${esc(r.author||r.brand)}${count(x)>1?' × '+count(x):''}${x.type==='books'&&r.condition?`<span class="badge">${esc(r.condition)}</span>`:''}${x.ro?' · Owned by '+esc(x.owner)+' (read-only)':''}</small>
+        <small>${esc(r.author||r.brand)}${x.totalCopies>1?' × '+x.totalCopies:''}${x.type==='books'&&r.condition?`<span class="badge">${esc(r.condition)}</span>`:''}${x.isDuplicate?`<span class="badge dup">Duplicate · ${x.dupSources.length} libs</span>`:''}${ownerLabel?' · '+esc(ownerLabel):''}</small>
         ${x.type==='food'&&d!==null?`<small class="${d<=7?'warn':''}">${gone(r)?r.status:d<0?'Expired':d==0?'Expires today':'Expires in '+d+' days'}</small>`:''}
       </div>
-      <span class="val">${r.value!=null?esc((r.currency&&r.currency!='USD'?r.currency+' ':'$')+Number(r.value).toFixed(2)):''}</span>
+      <span class="val">${val!=null?esc((curCode!='USD'?curCode+' ':'$')+Number(val).toFixed(2)):''}</span>
     </div>`;
   }).join('')||'<p style="color:var(--mute);text-align:center;padding:26px 0">Nothing here yet. Tap the leaf button below to scan a book or open the menu.</p>';
 }
@@ -539,9 +625,7 @@ async function forceCapture(){
       const file=new File([blob],'barcode-capture.png',{type:'image/png'});
       await decodeBarcodeFile(file);
       return;
-    }catch(e){
-      // fall through to native camera input
-    }
+    }catch(e){}
   }
   const fi=$('#force-file');
   if(fi)fi.click();
@@ -580,12 +664,16 @@ const CONDITIONS=['New','Like New','Very Good','Good','Acceptable','Poor','Unkno
 const BF=[['title','Title'],['author','Author'],['publisher','Publisher'],['publicationDate','Publication date'],['copyrightYears','Copyright years'],['edition','Edition'],['format','Format'],['pages','Pages'],['category','Category'],['categories','All categories'],['subjects','Subjects'],['themes','Themes'],['description','Description'],['specialNotes','Special notes'],['value','Current value','number']];
 const FF=[['title','Item name'],['brand','Brand'],['category','Category'],['quantity','Quantity'],['unit','Unit'],['purchaseDate','Purchased','date'],['expirationDate','Expires or use by','date'],['bestBeforeDate','Best before','date'],['openedDate','Opened','date'],['storageLocation','Storage location'],['value','Current value','number']];
 
-function edit(r,type,ro){
+function edit(r,type,ro,entry){
   cur={r,type,isNew:!r.id};
-  if(ro)return show(`<h2>${esc(r.title||r.name)}</h2><pre style="white-space:pre-wrap;overflow-wrap:anywhere">${esc(JSON.stringify(r,null,2))}</pre>`);
+  const dupHtml=entry?.isDuplicate
+    ? `<div class="audit-box"><b>Duplicate Flag — Merged across ${entry.dupSources.length} libraries</b><br>Showing highest price: <strong>${esc(entry.displayCurrency)} ${entry.displayValue!=null?Number(entry.displayValue).toFixed(2):'—'}</strong><ul>${entry.dupSources.map(s=>`<li>${esc(s.owner)} — ${esc(s.r.condition||'Unknown')} — ${s.r.value!=null?esc((s.r.currency||'USD')+' '+Number(s.r.value).toFixed(2)):'no price'}</li>`).join('')}</ul></div>`
+    : '';
+  if(ro)return show(`<h2>${esc(r.title||r.name)}</h2>${dupHtml}<pre style="white-space:pre-wrap;overflow-wrap:anywhere">${esc(JSON.stringify(r,null,2))}</pre>`);
   const book=type=='books',v=r.valuation;
   const abeUrl=`https://www.abebooks.com/servlet/SearchResults?isbn=${encodeURIComponent(r.isbn13||r.isbn||'')}`;
   show(`<h2>${esc(r.title||'New food item')}</h2>
+  ${dupHtml}
   <form id="edit">
     ${book?`<label>Condition<select name="condition">${CONDITIONS.map(c=>`<option ${(r.condition||'Good')===c?'selected':''}>${c}</option>`).join('')}</select></label>`:''}
     ${(book?BF:FF).map(([k,l,t])=>field(k,l,r[k]??(k=='title'?r.name:'')??'',t)).join('')}
@@ -682,7 +770,7 @@ document.addEventListener('click',async e=>{
   else if(d.x){toggleMenu(false);download(d.x)}
   else if(item){
     const x=all().find(x=>x.r.id==item.dataset.id&&String(x.doc.library?.id)==item.dataset.lib);
-    if(x)edit(x.r,x.type,x.ro);
+    if(x)edit(x.r,x.type,x.ro,x);
   }
 });
 
@@ -707,11 +795,15 @@ document.addEventListener('change',async e=>{
       const R=state.doc.records;
       if((R.books.length||R.food.length)&&!confirm('Replace the library on this device? Export it first if you need it.'))return;
       state.doc=doc;
+      say('Loaded '+t.files[0].name);
     }else{
+      const prevDupCount=all().filter(x=>x.isDuplicate).length;
       state.shared=[...state.shared.filter(s=>s.library.id!=doc.library.id),doc];
+      const newDupCount=all().filter(x=>x.isDuplicate).length;
+      say(`Merged "${doc.library.name||'Shared'}" — ${newDupCount} duplicate ISBN${newDupCount===1?'':'s'} flagged (highest price kept).`);
     }
     toggleMenu(false);
-    changed();say('Loaded '+t.files[0].name);
+    changed();
   }catch(err){say('Could not load the file: '+(err?.message||'invalid file'))}
   t.value='';
 });
@@ -723,7 +815,7 @@ async function download(kind){
     let sha=null;
     if(crypto.subtle){sha=[...new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(JSON.stringify(R))))].map(x=>x.toString(16).padStart(2,'0')).join('')}
     doc.integrity={...doc.integrity,exportedAt:now(),recordCounts:Object.fromEntries(Object.entries(R).map(([k,v])=>[k,v.length])),recordsSha256:sha};
-    const out=kind=='rag'?{generatedAt:now(),documents:all().map(x=>({id:x.r.id,libraryId:x.doc.library.id,owner:x.owner,type:x.type,text:Object.entries(x.r).filter(([k,v])=>v&&!['provenance','valuation','history','cover'].includes(k)).map(([k,v])=>k+': '+(typeof v=='object'?JSON.stringify(v):v)).join('\n'),valuation:x.r.valuation,provenance:x.r.provenance}))}:doc;
+    const out=kind=='rag'?{generatedAt:now(),documents:all().map(x=>({id:x.r.id,libraryId:x.doc.library.id,owner:x.owner,type:x.type,isDuplicate:x.isDuplicate,mergedLibraries:x.dupSources?.map(s=>s.owner),text:Object.entries(x.r).filter(([k,v])=>v&&!['provenance','valuation','history','cover'].includes(k)).map(([k,v])=>k+': '+(typeof v=='object'?JSON.stringify(v):v)).join('\n'),valuation:x.r.valuation,value:x.displayValue??x.r.value,provenance:x.r.provenance}))}:doc;
     const a=document.createElement('a');
     a.href=URL.createObjectURL(new Blob([JSON.stringify(out,null,2)],{type:'application/json'}));
     a.download=kind=='axm'?'household.axm':kind=='json'?'household-backup.json':'household-rag.json';
