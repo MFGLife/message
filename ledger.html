@@ -1,218 +1,673 @@
-<!DOCTYPE html>
-<html lang="en">
-<head>
-<meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#24221f">
-<title>AXM — Household Ledger</title>
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>AXM household ledger</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/html5-qrcode/2.3.8/html5-qrcode.min.js"></script>
 <style>
-:root{--bg:#f3f0e9;--paper:#fffdf8;--ink:#292720;--muted:#777267;--line:#e4ded2;--gold:#9a7842;--gold-soft:#eee4d1;--green:#55745c;--red:#a64c40;--shadow:0 8px 28px rgba(43,36,25,.08)}
-*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.45 Georgia,"Times New Roman",serif}
-button,input,select,textarea{font:inherit}button{cursor:pointer}
-.app{max-width:920px;margin:auto;padding:16px 16px 112px}
-header{display:flex;align-items:center;gap:12px;margin:8px 0 18px}
-.logo{width:46px;height:46px;border-radius:15px;background:#292720;color:#e6cf9e;display:grid;place-items:center;font-size:25px}
-.brand{font-size:25px;letter-spacing:.04em}.subbrand{font:11px/1.3 system-ui,sans-serif;color:var(--muted);letter-spacing:.14em;text-transform:uppercase}
-.file-actions{display:flex;gap:8px;margin-left:auto}.small-btn,.primary-btn,.quiet-btn{border:1px solid var(--line);border-radius:12px;background:var(--paper);padding:9px 12px;color:var(--ink);font:600 12px system-ui,sans-serif}
-.small-btn:hover,.quiet-btn:hover{border-color:var(--gold)}.primary-btn{background:#292720;color:#f5e8cc;border-color:#292720}
-.search-wrap{position:sticky;top:0;z-index:5;background:linear-gradient(var(--bg) 82%,transparent);padding:5px 0 14px}
-.search{width:100%;border:1px solid var(--line);background:var(--paper);border-radius:18px;padding:16px 18px 16px 46px;outline:none;box-shadow:var(--shadow);font:16px system-ui,sans-serif}
-.search:focus{border-color:var(--gold)}.search-icon{position:absolute;left:17px;top:21px;color:var(--muted);font:22px system-ui}
-.toolbar{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:4px 0 16px;font:12px system-ui,sans-serif}
-.chip{border:1px solid var(--line);background:transparent;border-radius:99px;padding:7px 12px;color:var(--muted)}
-.chip.active{background:var(--gold-soft);border-color:#d5c09b;color:#604a25}
-.stats{margin-left:auto;color:var(--muted)}.section-head{display:flex;align-items:end;justify-content:space-between;margin:16px 2px 10px}
-.section-head h2{font-size:18px;font-weight:normal;margin:0}.section-head small{font:11px system-ui,sans-serif;color:var(--muted)}
-.items{display:grid;grid-template-columns:1fr;gap:9px}
-.item{display:flex;align-items:center;gap:13px;background:var(--paper);border:1px solid var(--line);border-radius:17px;padding:13px 14px;box-shadow:0 2px 8px rgba(43,36,25,.025);min-width:0}
-.item-icon{flex:0 0 43px;height:49px;border-radius:11px;background:#eee8dc;display:grid;place-items:center;font-size:23px;color:#80653a}
-.item-main{min-width:0;flex:1}.item-title{font-size:16px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.item-desc{font:12px/1.4 system-ui,sans-serif;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-top:3px}
-.item-meta{display:flex;align-items:center;gap:7px;flex-wrap:wrap;margin-top:6px;font:10px system-ui,sans-serif;color:var(--muted)}
-.owner{border-radius:99px;background:#e8eee7;color:#45634a;padding:3px 8px}.owner.other{background:#e9e7ef;color:#5c5576}
-.item-value{text-align:right;font:600 13px system-ui,sans-serif;white-space:nowrap}.item-value small{display:block;color:var(--muted);font-size:10px;font-weight:400;margin-top:3px}
-.flag{color:var(--red);font:600 10px system-ui,sans-serif}.empty{padding:34px 18px;text-align:center;color:var(--muted);background:var(--paper);border:1px dashed var(--line);border-radius:16px}
-.bottom-menu{position:fixed;z-index:10;bottom:max(14px,env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);border:0;border-radius:99px;background:#292720;color:#f0dfbd;padding:13px 23px;box-shadow:0 8px 28px #28231b44;display:flex;gap:10px;align-items:center;font:600 13px system-ui,sans-serif;letter-spacing:.08em}
-.overlay{position:fixed;inset:0;background:#17161177;z-index:20;display:none;align-items:flex-end;justify-content:center;padding:12px}
-.overlay.open{display:flex}.drawer{width:min(720px,100%);max-height:92dvh;overflow:auto;background:var(--paper);border-radius:23px 23px 17px 17px;padding:20px;box-shadow:var(--shadow)}
-.drawer-head{display:flex;align-items:center;justify-content:space-between;margin-bottom:16px}.drawer-head h2{font-size:21px;font-weight:normal;margin:0}
-.close{border:0;background:#eee9df;border-radius:50%;width:34px;height:34px;font-size:20px}
-.tabs{display:flex;gap:7px;overflow:auto;margin-bottom:16px}.tab{border:1px solid var(--line);background:white;border-radius:10px;padding:8px 12px;font:12px system-ui,sans-serif}.tab.active{background:var(--gold-soft);border-color:#d2bd96}
-.form-grid{display:grid;grid-template-columns:1fr 1fr;gap:12px}.field{display:flex;flex-direction:column;gap:5px;min-width:0}.field.full{grid-column:1/-1}.field label{font:11px system-ui,sans-serif;color:var(--muted);letter-spacing:.04em}
-.field input,.field select,.field textarea{width:100%;border:1px solid var(--line);border-radius:10px;padding:11px;background:#fffefa;outline:none;color:var(--ink);font:14px system-ui,sans-serif}
-.field textarea{min-height:75px;resize:vertical}.field input:focus,.field textarea:focus,.field select:focus{border-color:var(--gold)}
-.form-actions{display:flex;gap:9px;justify-content:flex-end;margin-top:18px;flex-wrap:wrap}
-.notice{background:#f3eee3;border:1px solid #e6dac3;border-radius:12px;padding:11px 13px;font:12px/1.5 system-ui,sans-serif;color:#655538;margin:10px 0 14px}
-.category-row{display:flex;justify-content:space-between;gap:10px;padding:12px;border-bottom:1px solid var(--line);font:13px system-ui,sans-serif}.category-row strong{font-weight:600}
-.source-row{display:flex;align-items:center;justify-content:space-between;padding:12px;border:1px solid var(--line);border-radius:12px;margin:8px 0;font:13px system-ui,sans-serif}
-.hidden{display:none!important}.muted{color:var(--muted)}.danger{color:var(--red)}.tiny{font:11px system-ui,sans-serif;color:var(--muted)}
-@media(min-width:650px){.items{grid-template-columns:1fr 1fr}.app{padding-top:24px}.overlay{align-items:center}.drawer{border-radius:22px}}
-@media(max-width:430px){.brand{font-size:22px}.small-btn{padding:8px 9px}.form-grid{grid-template-columns:1fr}.field.full{grid-column:auto}.file-actions{gap:5px}}
-</style>
-</head>
-<body>
-<div class="app">
-  <header>
-    <div class="logo" aria-hidden="true">▤</div>
-    <div><div class="brand">AXM</div><div class="subbrand">Household ledger</div></div>
-    <div class="file-actions">
-      <button class="small-btn" id="importBtn">Import</button>
-      <button class="small-btn" id="exportBtn">Export</button>
-      <button class="primary-btn" id="saveBtn">Save</button>
-      <input type="file" id="fileInput" accept=".axm,.json,application/json" hidden>
-    </div>
-  </header>
+:root{
+  --bg:#edf4ea;
+  --bg-dapple-1:rgba(218,236,196,0.72);
+  --bg-dapple-2:rgba(255,249,219,0.58);
+  --card:#f8fbf6;
+  --card-hover:#f0f7ed;
+  --ink:#1f3326;
+  --mute:#526b59;
+  --rule:#b7cdb2;
+  --accent:#3a6b4c;
+  --accent-soft:#d5e6d1;
+  --sun:#9c6644;
+  --warn:#a44a3f;
+  --shadow:0 6px 20px rgba(31,51,38,0.07);
+  color-scheme:light;
+}
+*{box-sizing:border-box}
+body{
+  margin:0;
+  color:var(--ink);
+  font:15px/1.55 system-ui,-apple-system,sans-serif;
+  padding:env(safe-area-inset-top) 0 104px;
+  min-height:100vh;
+  background-color:var(--bg);
+  background-image:
+    radial-gradient(ellipse 65% 45% at 15% 10%, var(--bg-dapple-2), transparent 65%),
+    radial-gradient(ellipse 55% 50% at 88% 22%, var(--bg-dapple-1), transparent 70%),
+    radial-gradient(ellipse 70% 55% at 50% 90%, rgba(196,221,185,0.45), transparent 75%);
+  background-attachment:fixed;
+}
+main{
+  max-width:740px;
+  margin:18px auto;
+  padding:18px 20px;
+  background:rgba(248,251,246,0.84);
+  backdrop-filter:blur(8px);
+  border:1px solid var(--rule);
+  border-radius:18px;
+  box-shadow:var(--shadow);
+}
+@media(max-width:760px){
+  main{margin:10px;padding:14px 16px;border-radius:14px}
+}
+h1,h2,b.t{font-family:"Iowan Old Style",Palatino,Georgia,serif;font-weight:600;color:var(--ink)}
+h1{margin:0 0 12px;font-size:1.65rem;letter-spacing:-0.01em}
+h2{margin:0 0 10px;font-size:1.3rem}
+input,select,textarea,button,.btn{
+  font:inherit;
+  color:var(--ink);
+  background:var(--card);
+  border:1px solid var(--rule);
+  border-radius:10px;
+  padding:9px 12px;
+  transition:background .15s ease,border-color .15s ease,box-shadow .15s ease,transform .1s ease;
+}
+input:focus,select:focus,textarea:focus{outline:none;border-color:var(--accent);box-shadow:0 0 0 3px rgba(58,107,76,0.14)}
+input,select,textarea{width:100%}
+button,.btn{cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:6px;text-decoration:none;font-size:14px;font-weight:500}
+button:hover,.btn:hover{background:var(--accent-soft);border-color:var(--accent)}
+.on,.primary{background:var(--accent);color:#f8fbf6;border-color:var(--accent)}
+.on:hover,.primary:hover{background:#2d563c;border-color:#2d563c;color:#fff}
+.row{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0;align-items:center}
+#status-bar{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:6px;margin:8px 0 4px}
+#totals{display:flex;flex-wrap:wrap;gap:6px}
+#totals small{
+  background:var(--accent-soft);
+  color:var(--ink);
+  padding:3px 10px;
+  border-radius:999px;
+  font-size:12px;
+  font-weight:500;
+}
+#view-note{color:var(--mute);font-size:12.5px}
+#list{margin-top:8px}
+.item{
+  display:flex;
+  align-items:center;
+  gap:14px;
+  padding:12px 14px;
+  margin-bottom:8px;
+  background:var(--card);
+  border:1px solid rgba(183,205,178,0.65);
+  border-radius:12px;
+  cursor:pointer;
+  transition:background .15s ease,border-color .15s ease,transform .1s ease,box-shadow .15s ease;
+}
+.item:hover{background:var(--card-hover);border-color:var(--accent);box-shadow:0 3px 10px rgba(31,51,38,0.06);transform:translateY(-1px)}
+.item img{width:44px;height:64px;object-fit:cover;border-radius:6px;box-shadow:0 2px 6px rgba(31,51,38,0.12);flex-shrink:0}
+.item div{flex:1;min-width:0}
+b.t{font-size:1.05rem;display:block;line-height:1.25}
+small{color:var(--mute);display:block;font-size:12.5px}
+.badge{display:inline-block;background:var(--accent-soft);color:var(--accent);padding:1px 7px;border-radius:999px;font-size:11.5px;font-weight:600;margin-left:4px}
+.warn{color:var(--warn);font-weight:600}
+.val{font-variant-numeric:tabular-nums;white-space:nowrap;font-weight:600;color:var(--accent);font-size:15px}
 
-  <div class="search-wrap">
-    <span class="search-icon">⌕</span>
-    <input id="search" class="search" type="search" placeholder="Search books, food, authors, descriptions…" autocomplete="off">
+/* Bottom logo FAB & slide-up submenu */
+#fab{
+  position:fixed;
+  right:20px;
+  bottom:calc(20px + env(safe-area-inset-bottom));
+  width:60px;
+  height:60px;
+  border-radius:50%;
+  padding:0;
+  background:linear-gradient(135deg,#4f8459,var(--accent));
+  border:2px solid #f8fbf6;
+  color:#f8fbf6;
+  box-shadow:0 8px 24px rgba(31,51,38,0.28);
+  z-index:20;
+}
+#fab:hover{transform:scale(1.06);background:linear-gradient(135deg,#43744c,#2d563c)}
+#fab svg{width:28px;height:28px;transition:transform .2s ease}
+#fab.open svg{transform:rotate(45deg)}
+#fab-menu{
+  position:fixed;
+  right:20px;
+  bottom:calc(90px + env(safe-area-inset-bottom));
+  width:min(310px,calc(100vw - 40px));
+  background:var(--card);
+  border:1px solid var(--rule);
+  border-radius:16px;
+  padding:14px;
+  box-shadow:0 16px 40px rgba(31,51,38,0.22);
+  display:none;
+  z-index:19;
+  max-height:70vh;
+  overflow-y:auto;
+}
+#fab-menu.open{display:block}
+.menu-sec{margin-bottom:10px;padding-bottom:10px;border-bottom:1px solid rgba(183,205,178,0.55)}
+.menu-sec:last-child{margin-bottom:0;padding-bottom:0;border-bottom:0}
+.menu-title{font-size:11.5px;text-transform:uppercase;letter-spacing:.05em;color:var(--mute);margin:0 0 6px;font-weight:600}
+.menu-grid{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+.menu-grid button,.menu-grid .btn{width:100%;font-size:13px;padding:8px 8px;margin:0;color:var(--ink)}
+
+dialog{
+  width:min(560px,95vw);
+  max-height:90vh;
+  background:var(--bg);
+  color:var(--ink);
+  border:1px solid var(--rule);
+  border-radius:16px;
+  padding:20px;
+  box-shadow:0 20px 50px rgba(31,51,38,0.24);
+}
+dialog::backdrop{background:rgba(25,42,31,0.35);backdrop-filter:blur(3px)}
+label{display:block;margin-top:10px;color:var(--mute);font-size:13px;font-weight:500}
+label input,label select,label textarea{margin-top:4px;font-weight:400;color:var(--ink)}
+#msg{min-height:1.3em;color:var(--sun);font-size:13.5px;font-weight:500;margin-top:6px}
+#scanmsg{color:var(--accent);font-size:13.5px;font-weight:500;margin:8px 0 0}
+fieldset{border:1px solid var(--rule);border-radius:10px;margin:10px 0;padding:10px 12px;background:rgba(248,251,246,0.6)}
+legend{color:var(--accent);font-size:13px;font-weight:600;padding:0 6px}
+details summary{cursor:pointer;color:var(--accent);font-size:14px;font-weight:500;margin-top:10px}
+</style></head><body><main>
+<h1>AXM household ledger</h1>
+<input id="q" type="search" placeholder="Search title, author, subject, description…">
+<div id="msg" role="status"></div>
+<div id="status-bar"><div id="totals"></div><span id="view-note"></span></div>
+<div id="list"></div>
+</main>
+
+<!-- Floating leaf logo button + submenu -->
+<button id="fab" type="button" aria-label="Open ledger menu" aria-expanded="false">
+  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M11 20A7 7 0 0 1 9.8 6.1C15.5 5 17 4.48 19 2c1 2 2 4.18 2 8 0 5.5-4.78 10-10 10Z"/>
+    <path d="M2 21c0-3 1.85-5.36 5.08-6C9.5 14.52 12 13 13 12"/>
+  </svg>
+</button>
+<div id="fab-menu" role="menu" aria-label="Ledger actions">
+  <div class="menu-sec">
+    <div class="menu-title">Add</div>
+    <div class="menu-grid">
+      <button type="button" id="m-add" class="primary">Scan / Add Book</button>
+      <button type="button" id="m-food">Add Food</button>
+    </div>
   </div>
-  <div class="toolbar" id="filters">
-    <button class="chip active" data-kind="all">Everything</button>
-    <button class="chip" data-kind="book">Books</button>
-    <button class="chip" data-kind="food">Refrigerator</button>
-    <button class="chip" data-kind="expiring">Expiring soon</button>
-    <span class="stats" id="resultCount"></span>
+  <div class="menu-sec">
+    <div class="menu-title">View & Filters</div>
+    <div class="menu-grid" id="menu-filters"></div>
+    <label style="margin-top:8px">Category<select id="cat"><option value="">All categories</option></select></label>
+    <div class="row" style="margin:6px 0 0"><button type="button" id="m-shuffle" style="width:100%">Shuffle 10 items</button></div>
   </div>
-  <div id="alerts"></div>
-  <div class="section-head"><h2 id="listHeading">Your collection</h2><small id="listSub"></small></div>
-  <div id="items" class="items"></div>
-  <div class="section-head"><h2>Collection values</h2><small>Based on recorded values</small></div>
-  <div id="categoryTotals"></div>
-  <p class="tiny">AXM prototype · Data is stored on this device unless exported or imported.</p>
+  <div class="menu-sec">
+    <div class="menu-title">Library & Backup</div>
+    <div class="menu-grid">
+      <label class="btn">Open library<input type="file" id="open" accept=".axm,.json" hidden></label>
+      <label class="btn">Add shared<input type="file" id="share" accept=".axm,.json" hidden></label>
+      <button type="button" data-x="axm">Export .axm</button>
+      <button type="button" data-x="json">JSON backup</button>
+    </div>
+    <div class="row" style="margin:6px 0 0"><button type="button" data-x="rag" style="width:100%">RAG export</button></div>
+  </div>
 </div>
 
-<button class="bottom-menu" id="ledgerBtn"><span>☷</span> LEDGER <span>＋</span></button>
-
-<div class="overlay" id="overlay" role="dialog" aria-modal="true" aria-label="AXM ledger">
- <div class="drawer">
-  <div class="drawer-head"><h2 id="drawerTitle">Ledger</h2><button class="close" id="closeDrawer" aria-label="Close">×</button></div>
-  <div class="tabs">
-    <button class="tab active" data-panel="add">Add item</button>
-    <button class="tab" data-panel="categories">Categories & value</button>
-    <button class="tab" data-panel="sources">Library sources</button>
-    <button class="tab" data-panel="data">Data tools</button>
-  </div>
-  <section id="panel-add">
-    <div class="form-grid">
-      <div class="field"><label for="kind">ITEM TYPE</label><select id="kind"><option value="book">Book</option><option value="food">Food / refrigerator</option></select></div>
-      <div class="field"><label for="title">NAME / TITLE *</label><input id="title" required placeholder="Book title or food item"></div>
-      <div class="field"><label for="author">AUTHOR / BRAND</label><input id="author" placeholder="Author, producer or brand"></div>
-      <div class="field"><label for="category">CATEGORY</label><input id="category" list="categoryOptions" placeholder="e.g. Fiction, Dairy"><datalist id="categoryOptions"><option>Fiction</option><option>Nonfiction</option><option>History</option><option>Science</option><option>Reference</option><option>Produce</option><option>Dairy</option><option>Meat</option><option>Frozen</option><option>Pantry</option><option>Leftovers</option></datalist></div>
-      <div class="field full"><label for="description">DESCRIPTION / NOTES</label><textarea id="description" placeholder="Description, ingredients, edition notes, household context…"></textarea></div>
-      <div class="field"><label for="value">CURRENT VALUE (USD)</label><input id="value" type="number" min="0" step="0.01" placeholder="0.00"></div>
-      <div class="field"><label for="quantity">QUANTITY</label><input id="quantity" type="number" min="0" step="0.01" value="1"></div>
-      <div class="field"><label for="location">LOCATION</label><input id="location" placeholder="Shelf, fridge, freezer…"></div>
-      <div class="field" id="isbnField"><label for="isbn">ISBN</label><input id="isbn" placeholder="ISBN-13"></div>
-      <div class="field" id="dateField"><label for="expires">EXPIRATION / USE BY</label><input id="expires" type="date"></div>
-      <div class="field" id="purchasedField"><label for="purchased">PURCHASED / ADDED</label><input id="purchased" type="date"></div>
-      <div class="field" id="readingField"><label for="reading">READING STATUS</label><select id="reading"><option value="unread">Unread</option><option value="reading">Currently reading</option><option value="read">Read</option><option value="reference">Reference</option></select></div>
-      <div class="field"><label for="owner">OWNER LABEL</label><input id="owner" placeholder="Mine"></div>
-    </div>
-    <div class="notice">Book value is a manually recorded estimate, not a live market appraisal. Food expiration alerts use the device's current date. AXM keeps dates as calendar dates to avoid timezone shifts.</div>
-    <div class="form-actions"><button class="quiet-btn" id="resetForm">Clear</button><button class="primary-btn" id="addItem">Add to ledger</button></div>
-  </section>
-  <section id="panel-categories" class="hidden">
-    <div class="notice">Totals use each record's current recorded value multiplied by quantity. Imported read-only sources are included in combined totals.</div>
-    <div id="drawerTotals"></div>
-  </section>
-  <section id="panel-sources" class="hidden">
-    <div class="notice">Imported AXM files are mounted as separate, read-only sources. Their records remain attributed to their original library. Import an updated file from the same library ID to refresh it.</div>
-    <div id="sourcesList"></div>
-  </section>
-  <section id="panel-data" class="hidden">
-    <div class="notice">The AXM file is a versioned JSON-based container with an .axm extension. Unknown fields and extension data are preserved during import/export. The data model is intentionally open for future household modules and local-AI retrieval.</div>
-    <div class="form-actions" style="justify-content:flex-start">
-      <button class="quiet-btn" id="exportRag">Export RAG JSON</button>
-      <button class="quiet-btn" id="exportBackup">Download backup</button>
-      <button class="quiet-btn danger" id="clearLocal">Clear local library</button>
-    </div>
-    <p class="tiny">RAG export creates a portable, text-oriented snapshot of catalog records. It does not connect to or call an AI model.</p>
-  </section>
- </div>
-</div>
+<dialog id="dlg"></dialog>
 
 <script>
-(() => {
-"use strict";
-const FORMAT="AXM", FORMAT_VERSION="1.0.0", ENGINE_VERSION="1.0.0", DB_NAME="axm-household", STORE="state";
-const $=id=>document.getElementById(id);
-const today=()=>{const d=new Date();return [d.getFullYear(),String(d.getMonth()+1).padStart(2,"0"),String(d.getDate()).padStart(2,"0")].join("-")};
-const uid=prefix=>prefix+"_"+(crypto.randomUUID?crypto.randomUUID():Date.now().toString(36)+"_"+Math.random().toString(36).slice(2));
-const money=n=>new Intl.NumberFormat(undefined,{style:"currency",currency:"USD"}).format(Number(n)||0);
-const safe=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
-const daysUntil=date=>{if(!date)return null;const [y,m,d]=date.split("-").map(Number);const target=new Date(y,m-1,d);const now=new Date();const base=new Date(now.getFullYear(),now.getMonth(),now.getDate());return Math.round((target-base)/86400000)};
-function blankState(){return {format:FORMAT,formatVersion:FORMAT_VERSION,engineVersion:ENGINE_VERSION,module:"household",moduleVersion:"1.0.0",library:{id:uid("lib"),name:"My Household",created:new Date().toISOString(),modified:new Date().toISOString()},sources:[],records:{books:[],editions:[],copies:[],authors:[],food:[]},extensions:{},integrity:{}}}
-let state=blankState(), mounted=[], activeKind="all", editingId=null, db=null;
-function normalize(s){
- if(!s||typeof s!=="object")throw Error("The selected file is not a valid AXM data object.");
- if(s.format!=="AXM" && !s.records)throw Error("Unrecognized file format.");
- const out=structuredClone(s);
- out.format="AXM";out.formatVersion=out.formatVersion||"0.1.0";out.engineVersion=out.engineVersion||"unknown";
- out.library=out.library||{id:uid("lib"),name:"Imported library",created:new Date().toISOString()};
- out.records=out.records||{};out.records.books=out.records.books||[];out.records.food=out.records.food||[];
- out.sources=out.sources||[];out.extensions=out.extensions||{};out.integrity=out.integrity||{};
- return out;
+const $=s=>document.querySelector(s),now=()=>new Date().toISOString(),uid=()=>crypto.randomUUID?crypto.randomUUID():Date.now().toString(36)+Math.random().toString(36).slice(2);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+const safeImg=u=>{const s=String(u||'');return /^data:image\/(png|jpeg|jpg|webp|gif);base64,/i.test(s)||/^https?:\/\//i.test(s)?s:''};
+const web=u=>/^https?:\/\//i.test(u||'')?u:'';
+const blank=()=>({format:'AXM',formatVersion:'1.0.0',engineVersion:'1.0.0',module:'household',moduleVersion:'1.0.0',library:{id:uid(),name:'My household',createdAt:now()},sources:[],records:{books:[],editions:[],copies:[],authors:[],food:[]},extensions:{},integrity:{}});
+let state={doc:blank(),shared:[]},filter='Everything',category='',db,scanner=null,seen={},cur=null,sampleSeed=Math.random(),sampleOrder=new Map();
+const say=t=>{const m=$('#msg');if(m)m.textContent=t};
+
+function save(){
+  try{
+    if(!db)return say('This browser is not saving data. Export before closing.');
+    const t=db.transaction('s','readwrite');
+    t.objectStore('s').put(state,'k');
+    t.onerror=()=>say('Save failed. Export a copy now.');
+  }catch(e){say('Save failed. Export a copy now.')}
 }
-function openDB(){return new Promise((resolve,reject)=>{const req=indexedDB.open(DB_NAME,1);req.onupgradeneeded=()=>req.result.createObjectStore(STORE);req.onsuccess=()=>resolve(req.result);req.onerror=()=>reject(req.error)})}
-async function persist(){state.library.modified=new Date().toISOString();if(!db)db=await openDB();return new Promise((resolve,reject)=>{const tx=db.transaction(STORE,"readwrite");tx.objectStore(STORE).put(state,"primary");tx.oncomplete=resolve;tx.onerror=()=>reject(tx.error)})}
-async function load(){try{db=await openDB();const saved=await new Promise((resolve,reject)=>{const r=db.transaction(STORE).objectStore(STORE).get("primary");r.onsuccess=()=>resolve(r.result);r.onerror=()=>reject(r.error)});if(saved)state=normalize(saved)}catch(e){console.warn("Local storage unavailable",e)}render()}
-function allRecords(){const own=[...state.records.books.map(x=>({...x,kind:"book",sourceId:state.library.id,owner:x.owner||"Mine",readOnly:false})),...state.records.food.map(x=>({...x,kind:"food",sourceId:state.library.id,owner:x.owner||"Mine",readOnly:false}))];const remote=mounted.flatMap(src=>[...(src.records.books||[]).map(x=>({...x,kind:"book",sourceId:src.library.id,owner:x.owner||src.library.name,readOnly:true})),...(src.records.food||[]).map(x=>({...x,kind:"food",sourceId:src.library.id,owner:x.owner||src.library.name,readOnly:true}))]);return [...own,...remote]}
-function categoryTotals(){const map=new Map();for(const r of allRecords()){const cat=r.category|| (r.kind==="book"?"Uncategorized books":"Uncategorized food");map.set(cat,(map.get(cat)||0)+(Number(r.value)||0)*(Number(r.quantity)||1))}return [...map.entries()].sort((a,b)=>a[0].localeCompare(b[0]))}
+function changed(){save();render()}
+
+try{
+  const r=indexedDB.open('axm',1);
+  r.onupgradeneeded=()=>{try{r.result.createObjectStore('s')}catch(e){}};
+  r.onsuccess=()=>{
+    db=r.result;
+    try{
+      const g=db.transaction('s').objectStore('s').get('k');
+      g.onsuccess=()=>{if(g.result&&g.result.doc?.records)state=g.result;render()};
+      g.onerror=()=>render();
+    }catch(e){render()}
+  };
+  r.onerror=()=>say('Storage unavailable. Export before closing.');
+}catch(e){say('Storage unavailable. Export before closing.')}
+
+/* FAB submenu toggle */
+function toggleMenu(force){
+  const menu=$('#fab-menu'),fab=$('#fab');
+  const open=force!==undefined?force:!menu.classList.contains('open');
+  menu.classList.toggle('open',open);
+  fab.classList.toggle('open',open);
+  fab.setAttribute('aria-expanded',String(open));
+}
+$('#fab').addEventListener('click',e=>{e.stopPropagation();toggleMenu()});
+document.addEventListener('click',e=>{
+  if(!e.target.closest('#fab-menu')&&!e.target.closest('#fab'))toggleMenu(false);
+});
+
+/* ISBN validation & conversion */
+function isbn13(raw){
+  const s=String(raw||'').replace(/[\s-]/g,'').toUpperCase();
+  const sum13=d=>[...d].reduce((a,c,i)=>a+c*(i%2?3:1),0);
+  if(/^97[89]\d{10}$/.test(s))return sum13(s)%10?null:s;
+  if(/^\d{9}[\dX]$/.test(s)){
+    if([...s].reduce((a,c,i)=>a+(c=='X'?10:+c)*(10-i),0)%11)return null;
+    const b='978'+s.slice(0,9);return b+(10-sum13(b)%10)%10;
+  }
+  return null;
+}
+
+/* Convert remote cover image to local base64 data URI */
+async function cacheCoverLocally(url){
+  const clean=web(url);
+  if(!clean)return '';
+  try{
+    const res=await fetch(clean,{mode:'cors'});
+    if(!res.ok)return clean;
+    const blob=await res.blob();
+    if(!blob.type.startsWith('image/')||blob.size>600000)return clean;
+    return await new Promise(resolve=>{
+      const fr=new FileReader();
+      fr.onload=()=>resolve(typeof fr.result==='string'?fr.result:clean);
+      fr.onerror=()=>resolve(clean);
+      fr.readAsDataURL(blob);
+    });
+  }catch(e){
+    return clean;
+  }
+}
+
+/* First dollar price extractor (works for pasted AbeBooks text/snippets) */
+function extractFirstDollarPrice(text){
+  const m=String(text||'').match(/\$\s*(\d{1,5}(?:[.,]\d{1,2})?)/);
+  if(!m)return null;
+  const num=parseFloat(m[1].replace(',','.'));
+  return isFinite(num)&&num>0?num:null;
+}
+
+/* Direct browser catalog + retail price lookup */
+async function lookup(n){
+  const gu='https://www.googleapis.com/books/v1/volumes?q=isbn:'+n;
+  const ou=`https://openlibrary.org/api/books?bibkeys=ISBN:${n}&format=json&jscmd=data`;
+  const get=u=>fetch(u).then(r=>r.ok?r.json():Promise.reject(r.status));
+  const [g,o]=await Promise.allSettled([get(gu),get(ou)]);
+  const gItem=g.value?.items?.find(i=>i.volumeInfo?.industryIdentifiers?.some(x=>x.identifier==n))||g.value?.items?.[0];
+  const G=gItem?.volumeInfo,S=gItem?.saleInfo;
+  const O=o.value?.['ISBN:'+n];
+  const names=a=>a?.map(x=>x.name||x).join(', ');
+
+  const gPrice=S?.retailPrice||S?.listPrice;
+  const catalogObs=gPrice?.amount>0?[{
+    price:Number(gPrice.amount),
+    currency:gPrice.currencyCode||'USD',
+    priceType:S.retailPrice?'retail':'list',
+    condition:'New (Catalog)',
+    seller:'Google Play Books',
+    marketplace:'Google Books API',
+    url:S.buyLink||G?.infoLink||gu,
+    shippingIncluded:false,
+    classification:'Observation',
+    enteredBy:'google_books_api'
+  }]:[];
+
+  const sets=[
+    ['Google Books',gu,G&&{title:[G.title,G.subtitle].filter(Boolean).join(': '),author:names(G.authors),publisher:G.publisher,publicationDate:G.publishedDate,pages:G.pageCount,description:G.description,categories:G.categories,cover:G.imageLinks?.thumbnail?.replace('http:','https:')}],
+    ['Open Library',ou,O&&{title:[O.title,O.subtitle].filter(Boolean).join(': '),author:names(O.authors),publisher:names(O.publishers),publicationDate:O.publish_date,pages:O.number_of_pages,subjects:O.subjects?.map(x=>x.name).slice(0,20),cover:O.cover?.medium}]
+  ];
+  const data={},prov={fields:{},conflicts:[],raw:{}};
+  for(const [source,url,d] of sets){
+    if(!d)continue;
+    prov.raw[source]=d;
+    for(const [k,v] of Object.entries(d)){
+      if(!v||v.length===0)continue;
+      if(data[k]===undefined){data[k]=v;prov.fields[k]={source,url,retrievedAt:now(),classification:'Observation',verified:false}}
+      else if(String(data[k]).toLowerCase()!=String(v).toLowerCase()&&k!='cover')prov.conflicts.push({field:k,value:v,source,url});
+    }
+  }
+  if(data.cover){data.cover=await cacheCoverLocally(data.cover)}
+  prov.status=Object.keys(data).length?'catalog_retrieved_unverified':[g,o].some(x=>x.status=='rejected')?'lookup_failed':'not_found';
+  return{data,prov,catalogObs};
+}
+
+function setValue(r,obs,extra){
+  const sorted=obs.map(o=>Number(o.price)).filter(n=>isFinite(n)&&n>0).sort((a,b)=>a-b);
+  if(!sorted.length)return;
+  const refPrice=sorted.length>=3?sorted[1]:sorted[0];
+  const curCode=obs[0]?.currency||'USD';
+  const history=r.valuation?[...(r.valuation.history||[]),{...r.valuation,history:undefined}]:[];
+  r.valuation={
+    marketReferenceValue:refPrice,
+    currency:curCode,
+    method:sorted.length>=3?'median_of_three_comparable_listings':'single_reference_listing',
+    observedPrices:obs,
+    conditionNormalized:false,
+    valuationConfidence:sorted.length>=3?'medium':'low',
+    lastValuationCheckedAt:now().slice(0,10),
+    ...extra,
+    history
+  };
+  r.value=refPrice;
+  r.currency=curCode;
+}
+
+async function addISBN(raw){
+  const n=isbn13(raw);
+  if(!n)return say('That is not a valid ISBN. Check the digits.');
+  const books=state.doc.records.books;
+  const old=books.find(b=>isbn13(String(b.isbn||''))==n);
+  if(old){
+    if(confirm(`${old.title} is already in the ledger. Add another copy?`)){copy(old.id);changed()}
+    return;
+  }
+  say('Looking up '+n+' & catalog price…');
+  const{data,prov,catalogObs}=await lookup(n);
+  if(books.some(b=>isbn13(String(b.isbn||''))==n))return;
+  const b={
+    id:uid(),
+    title:'Unidentified book '+n,
+    author:'',
+    isbn:String(raw).replace(/[\s-]/g,''),
+    publisher:'',
+    publicationDate:'',
+    edition:'',
+    format:'',
+    condition:'Good',
+    pages:null,
+    description:'',
+    categories:[],
+    subjects:[],
+    value:null,
+    currency:'USD',
+    specialNotes:'',
+    ...data,
+    isbn13:n,
+    valuation:null,
+    provenance:prov,
+    addedAt:now()
+  };
+  b.category=(b.categories&&b.categories[0])||'Uncategorized';
+  if(catalogObs.length){
+    setValue(b,catalogObs,{});
+    prov.fields.value={source:'Google Books',url:catalogObs[0].url,retrievedAt:now(),classification:'Observation',verified:false};
+  }
+  books.push(b);copy(b.id);changed();
+  const priceTag=b.value!=null?` — ${b.currency} ${Number(b.value).toFixed(2)}`:' — no catalog price listed';
+  say(prov.status=='catalog_retrieved_unverified'?'Added '+b.title+priceTag+'.':'Added without details ('+prov.status.replace('_',' ')+')'+priceTag+'.');
+}
+const copy=id=>state.doc.records.copies.push({id:uid(),editionId:id,acquiredRecordAt:now()});
+
+/* Display helpers */
+const days=f=>f.expirationDate?Math.round((new Date(f.expirationDate+'T00:00')-new Date().setHours(0,0,0,0))/864e5):null;
+const gone=f=>['Consumed','Discarded'].includes(f.status);
+function all(){
+  return[{doc:state.doc},...state.shared.map(doc=>({doc,ro:1}))]
+    .flatMap(({doc,ro})=>['books','food'].flatMap(type=>(doc.records[type]||[]).map(r=>({r,type,ro,doc,owner:doc.library?.name||'Shared'}))));
+}
+const count=x=>x.type=='books'?(x.doc.records.copies||[]).filter(c=>c.editionId==x.r.id).length||1:1;
+
+function getRandomRank(id){
+  const key=id+'::'+sampleSeed;
+  if(!sampleOrder.has(key))sampleOrder.set(key,Math.random());
+  return sampleOrder.get(key);
+}
+
 function render(){
- const q=$("search").value.trim().toLocaleLowerCase();let rows=allRecords().filter(r=>{
-  if(activeKind==="book"&&r.kind!=="book"||activeKind==="food"&&r.kind!=="food")return false;
-  if(activeKind==="expiring"&&(r.kind!=="food"||daysUntil(r.expires)==null||daysUntil(r.expires)>7||daysUntil(r.expires)<0))return false;
-  if(!q)return true;const title=(r.title||"").toLocaleLowerCase(),desc=(r.description||"").toLocaleLowerCase(),rest=[r.author,r.category,r.isbn,r.location,r.owner].join(" ").toLocaleLowerCase();
-  return title.includes(q)||desc.includes(q)||rest.includes(q);
- });
- rows.sort((a,b)=>{const score=r=>{const t=(r.title||"").toLowerCase(),d=(r.description||"").toLowerCase();return q?(t.startsWith(q)?0:t.includes(q)?1:d.includes(q)?2:3):0};return score(a)-score(b)||(a.title||"").localeCompare(b.title||"")});
- $("resultCount").textContent=rows.length+" items";$("listHeading").textContent=activeKind==="food"?"Refrigerator":activeKind==="book"?"Books":activeKind==="expiring"?"Expiring soon":"Your collection";$("listSub").textContent=allRecords().length+" total records";
- $("alerts").innerHTML=expirationAlerts();
- $("items").innerHTML=rows.length?rows.map(card).join(""):'<div class="empty">No matching records. Open the ledger to add your first item.</div>';
- const totals=categoryTotals();$("categoryTotals").innerHTML=totals.length?totals.slice(0,5).map(([c,v])=>`<div class="category-row"><span>${safe(c)}</span><strong>${money(v)}</strong></div>`).join(""):'<div class="tiny">No recorded values yet.</div>';
- $("drawerTotals").innerHTML=totals.length?totals.map(([c,v])=>`<div class="category-row"><span>${safe(c)}</span><strong>${money(v)}</strong></div>`).join(""):'<p class="muted">No values recorded.</p>';
- $("sourcesList").innerHTML=`<div class="source-row"><span><strong>${safe(state.library.name)}</strong><br><small>Primary · editable · ${state.records.books.length+state.records.food.length} records</small></span><span class="owner">Mine</span></div>`+mounted.map(s=>`<div class="source-row"><span><strong>${safe(s.library.name)}</strong><br><small>Imported · read-only · ${(s.records.books||[]).length+(s.records.food||[]).length} records</small></span><button class="quiet-btn" data-unmount="${safe(s.library.id)}">Remove</button></div>`).join("");
+  const mf=$('#menu-filters');
+  if(mf){
+    mf.innerHTML=['Everything','Books','Refrigerator','Expiring soon']
+      .map(f=>`<button type="button" data-f="${f}" class="${f==filter?'on':''}">${f}</button>`).join('');
+  }
+  const catSel=$('#cat');
+  if(catSel){
+    const cats=[...new Set(all().map(x=>x.r.category).filter(Boolean))].sort();
+    catSel.innerHTML=`<option value="">All categories</option>`+cats.map(c=>`<option ${c==category?'selected':''}>${esc(c)}</option>`).join('');
+  }
+
+  const q=$('#q').value.trim().toLowerCase();
+  const rank=r=>[r.title||r.name,r.description,r.author||r.brand,[r.category,r.categories,r.subjects,r.condition].join(' '),JSON.stringify(r)]
+    .findIndex(v=>String(v||'').toLowerCase().includes(q));
+
+  const fullList=all().filter(x=>{
+    const d=days(x.r);
+    return(filter!='Books'||x.type=='books')
+      &&(filter!='Refrigerator'||x.type=='food')
+      &&(filter!='Expiring soon'||(x.type=='food'&&!gone(x.r)&&d!==null&&d<=7))
+      &&(!category||x.r.category==category)
+      &&(!q||rank(x.r)>=0);
+  });
+
+  let rows=fullList;
+  if(q){
+    rows.sort((a,b)=>rank(a.r)-rank(b.r));
+    $('#view-note').textContent=`${rows.length} match${rows.length===1?'':'es'}`;
+  }else if(filter==='Everything'&&!category){
+    const expiring=fullList.filter(x=>x.type==='food'&&!gone(x.r)&&days(x.r)!==null&&days(x.r)<=7)
+      .sort((a,b)=>days(a.r)-days(b.r));
+    const expIds=new Set(expiring.map(x=>x.r.id));
+    const rest=fullList.filter(x=>!expIds.has(x.r.id))
+      .sort((a,b)=>getRandomRank(a.r.id)-getRandomRank(b.r.id));
+    rows=[...expiring,...rest].slice(0,10);
+    $('#view-note').textContent=fullList.length>10?`Showing ${rows.length} of ${fullList.length} (expiring + random)`:`${rows.length} item${rows.length===1?'':'s'}`;
+  }else{
+    $('#view-note').textContent=`${filter}${category?' · '+category:''} (${rows.length})`;
+  }
+
+  const tot={};
+  for(const x of fullList){
+    const v=Number(x.r.value);
+    if(v&&!gone(x.r)){
+      const k=(x.r.category||'Uncategorized')+' ('+(x.r.currency||'USD')+')';
+      tot[k]=(tot[k]||0)+v*count(x);
+    }
+  }
+  $('#totals').innerHTML=Object.entries(tot).map(([k,v])=>`<small class="val">${esc(k)}: ${v.toFixed(2)}</small>`).join('');
+
+  $('#list').innerHTML=rows.map(x=>{
+    const r=x.r,d=days(r),img=safeImg(r.cover);
+    return`<div class="item" tabindex="0" data-id="${esc(r.id)}" data-lib="${esc(x.doc.library?.id)}">
+      ${img?`<img src="${esc(img)}" alt="">`:''}
+      <div>
+        <b class="t">${esc(r.title||r.name)}</b>
+        <small>${esc(r.author||r.brand)}${count(x)>1?' × '+count(x):''}${x.type==='books'&&r.condition?`<span class="badge">${esc(r.condition)}</span>`:''}${x.ro?' · Owned by '+esc(x.owner)+' (read-only)':''}</small>
+        ${x.type==='food'&&d!==null?`<small class="${d<=7?'warn':''}">${gone(r)?r.status:d<0?'Expired':d==0?'Expires today':'Expires in '+d+' days'}</small>`:''}
+      </div>
+      <span class="val">${r.value!=null?esc((r.currency&&r.currency!='USD'?r.currency+' ':'$')+Number(r.value).toFixed(2)):''}</span>
+    </div>`;
+  }).join('')||'<p style="color:var(--mute);text-align:center;padding:26px 0">Nothing here yet. Tap the leaf button below to scan a book or open the menu.</p>';
 }
-function card(r){
- const d=r.kind==="food"?daysUntil(r.expires):null;const due=d!==null?(d<0?"Expired":d===0?"Use today":d<=3?"Use in "+d+"d":d<=7?"Due in "+d+"d":"Expires "+r.expires):"";
- const icon=r.kind==="book"?"▤":"◉",value=money((Number(r.value)||0)*(Number(r.quantity)||1));
- return `<article class="item" data-id="${safe(r.id)}" data-source="${safe(r.sourceId)}"><div class="item-icon">${icon}</div><div class="item-main"><div class="item-title">${safe(r.title)}</div><div class="item-desc">${safe([r.author,r.description].filter(Boolean).join(" · ")||r.category||"No description")}</div><div class="item-meta"><span class="owner ${r.readOnly?"other":""}">${safe(r.owner)}</span><span>${r.kind==="book"?"Book":"Food"}</span>${r.category?`<span>· ${safe(r.category)}</span>`:""}${due?`<span class="${d<=3?"flag":""}">· ${safe(due)}</span>`:""}${r.readOnly?'<span>· Read-only</span>':""}</div></div><div class="item-value">${value}<small>${Number(r.quantity)||1} × ${money(r.value||0)}</small></div></article>`;
+
+/* Safe dialogs */
+function show(html){
+  const dlg=$('#dlg');
+  dlg.innerHTML=html+'<div class="row" style="justify-content:flex-end;margin-top:14px"><button type="button" data-close>Close</button></div>';
+  if(!dlg.open){try{dlg.showModal()}catch(e){}}
 }
-function expirationAlerts(){const due=allRecords().filter(r=>r.kind==="food"&&r.expires&&daysUntil(r.expires)<=3);if(!due.length)return"";return `<div class="notice"><strong>Expiration attention</strong><br>${due.map(r=>`${safe(r.title)}: ${daysUntil(r.expires)<0?"expired":daysUntil(r.expires)===0?"expires today":"expires in "+daysUntil(r.expires)+" day(s)"}`).join(" · ")}</div>`}
-function openDrawer(panel="add"){$("overlay").classList.add("open");switchPanel(panel)}
-function closeDrawer(){$("overlay").classList.remove("open")}
-function switchPanel(panel){document.querySelectorAll(".tab").forEach(b=>b.classList.toggle("active",b.dataset.panel===panel));["add","categories","sources","data"].forEach(p=>$("panel-"+p).classList.toggle("hidden",p!==panel));$("drawerTitle").textContent=({add:"Ledger",categories:"Categories & value",sources:"Library sources",data:"AXM data tools"})[panel]}
-function setKind(){const k=$("kind").value;["isbnField","readingField"].forEach(id=>$(id).classList.toggle("hidden",k!=="book"));["dateField","purchasedField"].forEach(id=>$(id).classList.toggle("hidden",k!=="food"))}
-function resetForm(){editingId=null;["title","author","category","description","value","location","isbn","expires","purchased","owner"].forEach(id=>$(id).value="");$("quantity").value="1";$("kind").value="book";$("reading").value="unread";$("owner").value="Mine";$("addItem").textContent="Add to ledger";setKind()}
-function addRecord(){
- const title=$("title").value.trim();if(!title){$("title").focus();return}
- const kind=$("kind").value,rec={id:editingId||uid(kind),type:kind,title,author:$("author").value.trim(),category:$("category").value.trim(),description:$("description").value.trim(),value:Number($("value").value)||0,currency:"USD",quantity:Number($("quantity").value)||1,location:$("location").value.trim(),owner:$("owner").value.trim()||"Mine",created:editingId?undefined:new Date().toISOString(),modified:new Date().toISOString()};
- if(kind==="book"){rec.isbn=$("isbn").value.trim();rec.readingStatus=$("reading").value;rec.identityId=uid("work");rec.editionId=uid("edition");}
- else{rec.expires=$("expires").value||null;rec.purchased=$("purchased").value||today();rec.dateSemantics="local-calendar-date";}
- const bucket=kind==="book"?"books":"food",idx=state.records[bucket].findIndex(x=>x.id===editingId);
- if(idx>=0)state.records[bucket][idx]={...state.records[bucket][idx],...rec,created:state.records[bucket][idx].created};else state.records[bucket].push(rec);
- persist().then(()=>{resetForm();render();closeDrawer()}).catch(e=>alert("Could not save locally: "+e.message));
+const field=(k,l,v,t='text')=>`<label>${l}<input name="${k}" type="${t}" value="${esc(Array.isArray(v)?v.join(', '):v)}" ${t=='number'?'step="any" min="0"':''}></label>`;
+function addMenu(){
+  show(`<h2>Add to ledger</h2>
+  <div class="row"><button type="button" id="cam" class="primary">Scan barcodes</button><button type="button" id="food">Add food</button></div>
+  <div id="reader"></div>
+  <form id="manual">${field('isbn','Or type an ISBN','')}<div class="row"><button class="primary">Add book</button></div></form>
+  <p id="scanmsg" role="status"></p>`);
 }
-function download(data,name,type="application/json"){const blob=new Blob([data],{type}),url=URL.createObjectURL(blob),a=document.createElement("a");a.href=url;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(url),1000)}
-function exportAxm(){state.library.modified=new Date().toISOString();const payload=JSON.stringify(state,null,2);download(payload,slug(state.library.name)+".axm","application/vnd.axm+json")}
-function slug(s){return String(s||"library").toLowerCase().replace(/[^a-z0-9]+/g,"-").replace(/^-|-$/g,"")||"library"}
-async function importFile(file){try{const raw=JSON.parse(await file.text()),incoming=normalize(raw);if(incoming.library.id===state.library.id){if(!confirm("This file has the same library ID as your primary library. Replace your current local library with this file?"))return;state=incoming;await persist();render();alert("Primary library replaced.");return}const i=mounted.findIndex(s=>s.library.id===incoming.library.id);if(i>=0)mounted[i]=incoming;else mounted.push(incoming);render();alert("Library mounted read-only: "+incoming.library.name)}catch(e){alert("Import failed: "+e.message)}}
-function ragSnapshot(){const records=allRecords().map(r=>({id:r.id,type:r.kind,title:r.title,author:r.author||null,description:r.description||null,category:r.category||null,owner:r.owner,sourceId:r.sourceId,quantity:r.quantity||1,value:r.value||0,currency:r.currency||"USD",location:r.location||null,expires:r.expires||null,readingStatus:r.readingStatus||null,modified:r.modified||null,searchText:[r.title,r.author,r.description,r.category,r.location].filter(Boolean).join(" ")}));return {format:"AXM-RAG-SNAPSHOT",version:"1.0.0",generated:new Date().toISOString(),purpose:"Local household retrieval context; not a model instruction.",records}}
-function editFromCard(el){const id=el.dataset.id,source=el.dataset.source;if(source!==state.library.id){alert("This item belongs to a mounted read-only library. Edit it in its source library, then import the updated AXM file.");return}const bucket=state.records.books.some(x=>x.id===id)?"books":"food",r=state.records[bucket].find(x=>x.id===id);if(!r)return;openDrawer("add");editingId=id;$("kind").value=bucket==="books"?"book":"food";setKind();$("title").value=r.title||"";$("author").value=r.author||"";$("category").value=r.category||"";$("description").value=r.description||"";$("value").value=r.value??"";$("quantity").value=r.quantity??1;$("location").value=r.location||"";$("owner").value=r.owner||"Mine";$("isbn").value=r.isbn||"";$("reading").value=r.readingStatus||"unread";$("expires").value=r.expires||"";$("purchased").value=r.purchased||"";$("addItem").textContent="Update item"}
-$("importBtn").onclick=()=>$("fileInput").click();$("fileInput").onchange=e=>{if(e.target.files[0])importFile(e.target.files[0]);e.target.value=""};
-$("exportBtn").onclick=exportAxm;$("saveBtn").onclick=async()=>{try{await persist();$("saveBtn").textContent="Saved";setTimeout(()=>$("saveBtn").textContent="Save",1300)}catch(e){alert("Save failed: "+e.message)}};
-$("ledgerBtn").onclick=()=>{resetForm();openDrawer("add")};$("closeDrawer").onclick=closeDrawer;$("overlay").onclick=e=>{if(e.target===$("overlay"))closeDrawer()};
-document.querySelectorAll(".tab").forEach(b=>b.onclick=()=>switchPanel(b.dataset.panel));
-document.querySelectorAll(".chip").forEach(b=>b.onclick=()=>{activeKind=b.dataset.kind;document.querySelectorAll(".chip").forEach(x=>x.classList.toggle("active",x===b));render()});
-$("search").oninput=render;$("kind").onchange=setKind;$("addItem").onclick=addRecord;$("resetForm").onclick=resetForm;
-$("items").onclick=e=>{const el=e.target.closest(".item");if(el)editFromCard(el)};
-$("sourcesList").onclick=e=>{const id=e.target.dataset.unmount;if(id){mounted=mounted.filter(s=>s.library.id!==id);render()}};
-$("exportRag").onclick=()=>download(JSON.stringify(ragSnapshot(),null,2),"axm-rag-snapshot.json");
-$("exportBackup").onclick=exportAxm;
-$("clearLocal").onclick=async()=>{if(!confirm("Permanently clear this device's primary AXM library? Export a backup first if you need it."))return;state=blankState();mounted=[];await persist();render();closeDrawer()};
-window.addEventListener("focus",()=>render());document.addEventListener("visibilitychange",()=>{if(!document.hidden)render()});
-load();
-})();
-</script>
-</body>
-</html>
+
+async function scan(){
+  if(scanner)return;
+  if(!window.Html5Qrcode)return say('Scanner did not load. Type the ISBN.');
+  try{
+    scanner=new Html5Qrcode('reader',{formatsToSupport:[Html5QrcodeSupportedFormats.EAN_13],verbose:false});
+    await scanner.start({facingMode:'environment'},{fps:10,qrbox:{width:260,height:130}},async code=>{
+      try{
+        if(!isbn13(code)||Date.now()-(seen[code]||0)<5000)return;
+        seen[code]=Date.now();
+        navigator.vibrate?.(80);
+        try{scanner?.pause(true)}catch(e){}
+        await addISBN(code);
+        const m=$('#scanmsg');if(m)m.textContent=$('#msg').textContent;
+        seen[code]=Date.now();
+        try{scanner?.resume()}catch(e){}
+      }catch(err){say('Scan error: '+(err?.message||'try again'))}
+    });
+  }catch(e){
+    scanner=null;
+    const m=$('#scanmsg');
+    if(m)m.textContent='Camera unavailable. Open this page over HTTPS and allow camera access, or type the ISBN.';
+  }
+}
+async function stop(){
+  const s=scanner;scanner=null;
+  if(s){try{await s.stop()}catch(e){}try{s.clear()}catch(e){}}
+}
+$('#dlg').addEventListener('close',()=>{stop()});
+
+const CONDITIONS=['New','Like New','Very Good','Good','Acceptable','Poor','Unknown'];
+const BF=[['title','Title'],['author','Author'],['publisher','Publisher'],['publicationDate','Publication date'],['copyrightYears','Copyright years'],['edition','Edition'],['format','Format'],['pages','Pages'],['category','Category'],['categories','All categories'],['subjects','Subjects'],['themes','Themes'],['description','Description'],['specialNotes','Special notes'],['value','Current value','number']];
+const FF=[['title','Item name'],['brand','Brand'],['category','Category'],['quantity','Quantity'],['unit','Unit'],['purchaseDate','Purchased','date'],['expirationDate','Expires or use by','date'],['bestBeforeDate','Best before','date'],['openedDate','Opened','date'],['storageLocation','Storage location'],['value','Current value','number']];
+
+function edit(r,type,ro){
+  cur={r,type,isNew:!r.id};
+  if(ro)return show(`<h2>${esc(r.title||r.name)}</h2><pre style="white-space:pre-wrap;overflow-wrap:anywhere">${esc(JSON.stringify(r,null,2))}</pre>`);
+  const book=type=='books',v=r.valuation;
+  const abeUrl=`https://www.abebooks.com/servlet/SearchResults?isbn=${encodeURIComponent(r.isbn13||r.isbn||'')}`;
+  show(`<h2>${esc(r.title||'New food item')}</h2>
+  <form id="edit">
+    ${book?`<label>Condition<select name="condition">${CONDITIONS.map(c=>`<option ${(r.condition||'Good')===c?'selected':''}>${c}</option>`).join('')}</select></label>`:''}
+    ${(book?BF:FF).map(([k,l,t])=>field(k,l,r[k]??(k=='title'?r.name:'')??'',t)).join('')}
+    ${book?'':`<label>Status<select name="status">${['In stock','Consumed','Discarded'].map(s=>`<option ${r.status==s?'selected':''}>${s}</option>`).join('')}</select></label>`}
+    <div class="row">
+      <button class="primary">Save changes</button>
+      ${r.id?'<button type="button" id="del">Delete</button>':''}
+      ${book?'<button type="button" id="retry">Refresh catalog & price</button>':''}
+    </div>
+  </form>
+  ${book?`<form id="price">
+    <h2 style="margin-top:16px">Market value & AbeBooks quick-fill</h2>
+    <p style="font-size:13.5px;margin:4px 0 8px">${v?`${esc(v.currency||'USD')} ${esc(Number(v.marketReferenceValue).toFixed(2))} (${esc(v.method)}, checked ${esc(v.lastValuationCheckedAt)}).`:'No catalog price yet.'}</p>
+    <div class="row">
+      <a class="btn" target="_blank" rel="noopener" href="${abeUrl}">Look on AbeBooks</a>
+    </div>
+    <label>Paste AbeBooks result or text (auto-fills first price after $)
+      <input name="abePaste" id="abePaste" placeholder="e.g. US$ 14.50 or paste listing snippet">
+    </label>
+    <div class="row"><button type="button" id="applyAbe" class="primary">Use first $ price</button></div>
+    <details><summary>Or enter three listings by hand</summary>
+      ${[0,1,2].map(i=>`<fieldset><legend>Listing ${i+1}</legend>${field('price'+i,'Price (USD)','','number')}${field('condition'+i,'Condition','')}${field('seller'+i,'Seller','')}${field('marketplace'+i,'Marketplace','')}${field('url'+i,'Listing URL','','url')}</fieldset>`).join('')}
+      <button class="primary">Save valuation</button>
+    </details>
+  </form>`:''}`);
+}
+
+document.addEventListener('submit',e=>{
+  e.preventDefault();
+  const f=e.target,d=Object.fromEntries(new FormData(f)),{r,type,isNew}=cur||{};
+  if(f.id=='manual'){
+    addISBN(d.isbn).then(()=>{const m=$('#scanmsg');if(m)m.textContent=$('#msg').textContent});
+    f.reset();return;
+  }
+  if(f.id=='price'){
+    const obs=[0,1,2].map(i=>({price:parseFloat(d['price'+i]),condition:d['condition'+i],seller:d['seller'+i],marketplace:d['marketplace'+i],url:d['url'+i],shippingIncluded:false,classification:'Observation',enteredBy:'user'}))
+      .filter(o=>o.price>0&&o.seller&&o.marketplace&&o.condition&&web(o.url));
+    if(obs.length<3)return alert('A value needs three listings, each with price, condition, seller, marketplace and URL.');
+    setValue(r,obs,{});
+  }else if(r){
+    if(!String(d.title||'').trim())return alert('Add a name first.');
+    for(const [k,val] of Object.entries(d)){
+      const list=['categories','subjects','themes','copyrightYears'].includes(k);
+      const nv=list?val.split(',').map(s=>s.trim()).filter(Boolean):['value','pages'].includes(k)?(val===''?null:+val):val;
+      if(String(r[k]??'')==String(nv??''))continue;
+      if(!isNew){(r.history||=[]).push({field:k,previous:r[k]??null,changedAt:now()})}
+      r[k]=nv;
+      ((r.provenance||={}).fields||={})[k]={classification:'User-provided',at:now()};
+    }
+    if(type=='food'){r.name=r.title;if(isNew){r.id=uid();state.doc.records.food.push(r)}}
+  }
+  changed();$('#dlg').close();
+});
+
+document.addEventListener('click',async e=>{
+  const t=e.target.closest('button, .item, [data-close], [data-f], [data-x]');
+  if(!t)return;
+  const d=t.dataset,item=t.classList.contains('item')?t:null;
+  if(d.f){filter=d.f;render();toggleMenu(false)}
+  else if(t.id=='m-add'){toggleMenu(false);addMenu()}
+  else if(t.id=='m-food'){toggleMenu(false);await stop();edit({},'food')}
+  else if(t.id=='m-shuffle'){sampleSeed=Math.random();sampleOrder.clear();filter='Everything';category='';$('#q').value='';render();toggleMenu(false)}
+  else if(d.close!==undefined)$('#dlg').close();
+  else if(t.id=='cam')scan();
+  else if(t.id=='food'){await stop();edit({},'food')}
+  else if(t.id=='applyAbe'){
+    const raw=$('#abePaste')?.value||'';
+    const price=extractFirstDollarPrice(raw);
+    if(price==null)return alert('No price found after a $ sign. Paste text containing a price like $14.50.');
+    const r=cur.r;
+    const abeUrl=`https://www.abebooks.com/servlet/SearchResults?isbn=${encodeURIComponent(r.isbn13||r.isbn||'')}`;
+    setValue(r,[{price,currency:'USD',condition:r.condition||'Unknown',seller:'AbeBooks Listing',marketplace:'AbeBooks',url:abeUrl,shippingIncluded:false,classification:'Observation',enteredBy:'user_paste'}],{method:'abebooks_first_price'});
+    changed();edit(r,'books');say(`Updated ${r.title} to $${price.toFixed(2)} from AbeBooks snippet.`);
+  }
+  else if(t.id=='del'&&cur?.r&&confirm('Delete this record? This cannot be undone.')){
+    const R=state.doc.records;
+    R[cur.type]=R[cur.type].filter(x=>x!==cur.r);
+    R.copies=R.copies.filter(c=>c.editionId!=cur.r.id);
+    R.editions=R.editions.filter(x=>x.id!=cur.r.id);
+    changed();$('#dlg').close();
+  }
+  else if(t.id=='retry'&&cur?.r){
+    const r=cur.r;t.textContent='Refreshing…';
+    try{
+      const{data,prov,catalogObs}=await lookup(r.isbn13||isbn13(String(r.isbn))||r.isbn);
+      const p=r.provenance||={},F=p.fields||={};
+      for(const k in data)if(!r[k]||r[k].length===0||String(r[k]).startsWith('Unidentified')||k==='cover'){r[k]=data[k];F[k]=prov.fields[k]}
+      if(catalogObs.length){setValue(r,catalogObs,{});F.value={source:'Google Books',url:catalogObs[0].url,retrievedAt:now(),classification:'Observation',verified:false}}
+      (p.lookups||=[]).push(prov);p.status=prov.status;changed();edit(r,'books');
+      say(catalogObs.length?`${r.title}: updated to ${catalogObs[0].currency} ${catalogObs[0].price.toFixed(2)}.`:`${r.title}: no catalog price listed.`);
+    }catch(err){say('Refresh failed: '+(err?.message||'network error'));edit(r,'books')}
+  }
+  else if(d.x){toggleMenu(false);download(d.x)}
+  else if(item){
+    const x=all().find(x=>x.r.id==item.dataset.id&&String(x.doc.library?.id)==item.dataset.lib);
+    if(x)edit(x.r,x.type,x.ro);
+  }
+});
+
+document.addEventListener('keydown',e=>{if(e.key=='Enter'&&e.target.matches('.item'))e.target.click()});
+$('#q').addEventListener('input',render);
+document.addEventListener('change',async e=>{
+  const t=e.target;
+  if(t.id=='cat'){category=t.value;return render()}
+  if(t.type!='file'||!t.files?.[0])return;
+  try{
+    const doc=JSON.parse(await t.files[0].text());
+    if(doc.format!='AXM'||!doc.records||Array.isArray(doc.records))throw Error('it is not an AXM 1.0.0 container');
+    if(!String(doc.formatVersion).startsWith('1.'))throw Error('unsupported format version');
+    doc.library={...doc.library};doc.library.id||=uid();
+    for(const k of['books','editions','copies','authors','food']){doc.records[k]||=[];doc.records[k].forEach(r=>r.id||=uid())}
+    if(t.id=='open'){
+      const R=state.doc.records;
+      if((R.books.length||R.food.length)&&!confirm('Replace the library on this device? Export it first if you need it.'))return;
+      state.doc=doc;
+    }else{
+      state.shared=[...state.shared.filter(s=>s.library.id!=doc.library.id),doc];
+    }
+    toggleMenu(false);
+    changed();say('Loaded '+t.files[0].name);
+  }catch(err){say('Could not load the file: '+(err?.message||'invalid file'))}
+  t.value='';
+});
+
+async function download(kind){
+  try{
+    const doc=structuredClone(state.doc),R=doc.records;
+    for(const b of R.books||[])if(!R.editions.some(x=>x.id==b.id))R.editions.push({id:b.id,isbn:b.isbn,publisher:b.publisher,publicationDate:b.publicationDate,edition:b.edition,format:b.format,condition:b.condition||'Unknown'});
+    let sha=null;
+    if(crypto.subtle){sha=[...new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(JSON.stringify(R))))].map(x=>x.toString(16).padStart(2,'0')).join('')}
+    doc.integrity={...doc.integrity,exportedAt:now(),recordCounts:Object.fromEntries(Object.entries(R).map(([k,v])=>[k,v.length])),recordsSha256:sha};
+    const out=kind=='rag'?{generatedAt:now(),documents:all().map(x=>({id:x.r.id,libraryId:x.doc.library.id,owner:x.owner,type:x.type,text:Object.entries(x.r).filter(([k,v])=>v&&!['provenance','valuation','history','cover'].includes(k)).map(([k,v])=>k+': '+(typeof v=='object'?JSON.stringify(v):v)).join('\n'),valuation:x.r.valuation,provenance:x.r.provenance}))}:doc;
+    const a=document.createElement('a');
+    a.href=URL.createObjectURL(new Blob([JSON.stringify(out,null,2)],{type:'application/json'}));
+    a.download=kind=='axm'?'household.axm':kind=='json'?'household-backup.json':'household-rag.json';
+    a.click();
+    setTimeout(()=>URL.revokeObjectURL(a.href),1e4);
+  }catch(e){say('Export failed: '+(e?.message||'unknown error'))}
+}
+render();
+</script></body></html>
