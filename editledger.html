@@ -1,0 +1,613 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>AXM Audit & Dedupe Workbench</title>
+<style>
+:root{
+  --bg:#edf4ea;
+  --d1:rgba(218,236,196,0.72);
+  --d2:rgba(255,249,219,0.58);
+  --card:#f8fbf6;
+  --card-h:#f0f7ed;
+  --ink:#1f3326;
+  --mute:#526b59;
+  --rule:#b7cdb2;
+  --accent:#3a6b4c;
+  --accent-s:#d5e6d1;
+  --sun:#9c6644;
+  --sun-s:#f6e8dc;
+  --warn:#a44a3f;
+  --warn-s:#f9e6e4;
+  --shadow:0 8px 24px rgba(31,51,38,0.08);
+  color-scheme:light;
+}
+*{box-sizing:border-box}
+body{
+  margin:0;
+  color:var(--ink);
+  font:15px/1.5 system-ui,-apple-system,sans-serif;
+  min-height:100vh;
+  padding:20px 14px 60px;
+  background-color:var(--bg);
+  background-image:
+    radial-gradient(ellipse 65% 45% at 15% 10%, var(--d2), transparent 65%),
+    radial-gradient(ellipse 55% 50% at 88% 22%, var(--d1), transparent 70%),
+    radial-gradient(ellipse 70% 55% at 50% 90%, rgba(196,221,185,0.45), transparent 75%);
+  background-attachment:fixed;
+}
+main{
+  max-width:860px;
+  margin:0 auto;
+  padding:22px 24px;
+  background:rgba(248,251,246,0.88);
+  backdrop-filter:blur(8px);
+  border:1px solid var(--rule);
+  border-radius:18px;
+  box-shadow:var(--shadow);
+}
+@media(max-width:640px){main{padding:16px}}
+h1,h2,h3,b.t{font-family:"Iowan Old Style",Palatino,Georgia,serif;color:var(--ink)}
+h1{margin:0 0 4px;font-size:1.75rem;display:flex;align-items:center;gap:10px}
+h1::before{content:"";width:12px;height:12px;border-radius:50% 0 50% 0;background:linear-gradient(135deg,#6ea168,var(--accent));transform:rotate(-15deg);flex-shrink:0}
+h2{margin:0 0 10px;font-size:1.25rem}
+.sub{color:var(--mute);font-size:13.5px;margin:0 0 16px}
+input,select,button,.btn{
+  font:inherit;color:var(--ink);background:var(--card);border:1px solid var(--rule);
+  border-radius:10px;padding:8px 12px;transition:background .15s,border-color .15s;
+}
+input:focus,select:focus{outline:none;border-color:var(--accent);box-shadow:0 0 0 3px rgba(58,107,76,0.14)}
+button,.btn{cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:6px;text-decoration:none;font-size:13.5px;font-weight:500}
+button:hover,.btn:hover{background:var(--accent-s);border-color:var(--accent)}
+button:disabled{opacity:.5;cursor:not-allowed}
+.primary{background:var(--accent);color:#f8fbf6;border-color:var(--accent)}
+.primary:hover{background:#2d563c;border-color:#2d563c;color:#fff}
+.danger{background:var(--warn-s);color:var(--warn);border-color:rgba(164,74,63,0.35)}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:10px 0}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:10px;margin:12px 0}
+.card{
+  background:var(--card);border:1px solid var(--rule);border-radius:14px;padding:14px 16px;margin-bottom:14px;
+}
+.stats{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0}
+.stat{
+  background:var(--accent-s);color:var(--ink);border-radius:999px;padding:4px 12px;font-size:12.5px;font-weight:600;
+}
+.stat.sun{background:var(--sun-s);color:var(--sun)}
+.stat.warn{background:var(--warn-s);color:var(--warn)}
+.tabs{display:flex;flex-wrap:wrap;gap:6px;margin:14px 0 12px;border-bottom:1px solid var(--rule);padding-bottom:10px}
+.tabs button.on{background:var(--accent);color:#fff;border-color:var(--accent)}
+.item{
+  background:var(--card);border:1px solid rgba(183,205,178,0.8);border-radius:12px;
+  padding:12px 14px;margin-bottom:10px;
+}
+.item.dup{border-color:rgba(156,102,68,0.55);background:#fcfaf6}
+.item.miss{border-color:rgba(164,74,63,0.45);background:#fdf9f8}
+.item-head{display:flex;justify-content:space-between;align-items:flex-start;gap:10px;flex-wrap:wrap}
+b.t{font-size:1.05rem}
+small{color:var(--mute);display:block;font-size:12.5px}
+.badge{display:inline-block;padding:1px 8px;border-radius:999px;font-size:11.5px;font-weight:600;margin-left:4px;background:var(--accent-s);color:var(--accent)}
+.badge.sun{background:var(--sun-s);color:var(--sun)}
+.badge.warn{background:var(--warn-s);color:var(--warn)}
+.val{font-variant-numeric:tabular-nums;font-weight:600;color:var(--accent);white-space:nowrap}
+.disc-row{
+  display:grid;grid-template-columns:1.2fr 1fr 1fr auto;gap:8px;align-items:center;
+  padding:8px 10px;margin-top:6px;border-radius:8px;background:rgba(237,244,234,0.65);border:1px solid rgba(183,205,178,0.5);
+}
+@media(max-width:640px){.disc-row{grid-template-columns:1fr 1fr}}
+.disc-row input,.disc-row select{padding:6px 8px;font-size:13px}
+#msg{min-height:1.4em;color:var(--sun);font-size:13.5px;font-weight:500;margin:6px 0}
+.empty{text-align:center;color:var(--mute);padding:26px 10px;font-size:14px}
+label.inline{display:flex;flex-direction:column;gap:4px;font-size:12.5px;color:var(--mute);font-weight:600}
+</style>
+</head>
+<body>
+<main>
+  <h1>AXM Audit & Dedupe Workbench</h1>
+  <p class="sub">Modify <code>.axm</code> / <code>.json</code> household libraries: label the initial house, merge & remove duplicate or similar ISBNs per household, and fill missing prices.</p>
+
+  <!-- Step 1: Load & Label Initial House -->
+  <div class="card">
+    <div class="grid">
+      <label class="inline">Initial House / Library Label
+        <input id="house-name" type="text" placeholder="e.g. Main House, Alex's Shelf">
+      </label>
+      <div style="display:flex;flex-wrap:wrap;gap:8px;align-items:flex-end">
+        <label class="btn primary">Load .axm File<input id="open-main" type="file" accept=".axm,.json" hidden></label>
+        <label class="btn">Merge Another .axm<input id="open-merge" type="file" accept=".axm,.json" hidden></label>
+        <button type="button" id="btn-export" class="primary" disabled>Export Modified .axm</button>
+      </div>
+    </div>
+    <div id="msg" role="status"></div>
+    <div class="stats" id="stats"></div>
+  </div>
+
+  <!-- Tabs -->
+  <div class="tabs" id="tabs">
+    <button type="button" data-tab="dups" class="on">Duplicates & Similar ISBNs</button>
+    <button type="button" data-tab="prices">Missing Prices</button>
+    <button type="button" data-tab="all">All Books</button>
+  </div>
+
+  <!-- Bulk action bars -->
+  <div id="bar-dups" class="row">
+    <button type="button" id="btn-dedupe-all" class="primary" disabled>Remove All Duplicates (Keep Highest Price)</button>
+  </div>
+  <div id="bar-prices" class="row" style="display:none">
+    <button type="button" id="btn-scan-missing" class="primary" disabled>Auto-Scan Missing Prices (Google Books)</button>
+    <button type="button" id="btn-scan-stop" class="danger" style="display:none">Stop Scan</button>
+    <span id="scan-progress" style="font-size:13px;color:var(--mute)"></span>
+  </div>
+
+  <div id="view"></div>
+</main>
+
+<script>
+const $=s=>document.querySelector(s);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+const now=()=>new Date().toISOString();
+const uid=()=>crypto.randomUUID?crypto.randomUUID():Date.now().toString(36)+Math.random().toString(36).slice(2);
+const say=t=>$('#msg').textContent=t;
+
+let doc=null;
+let activeTab='dups';
+let stopScan=false;
+
+/* ISBN helpers */
+function isbn13(raw){
+  const s=String(raw||'').replace(/[\s-]/g,'').toUpperCase();
+  const sum13=d=>[...d].reduce((a,c,i)=>a+c*(i%2?3:1),0);
+  if(/^97[89]\d{10}$/.test(s))return sum13(s)%10?null:s;
+  if(/^\d{9}[\dX]$/.test(s)){
+    if([...s].reduce((a,c,i)=>a+(c=='X'?10:+c)*(10-i),0)%11)return null;
+    const b='978'+s.slice(0,9);return b+(10-sum13(b)%10)%10;
+  }
+  return null;
+}
+
+function normTitle(t){
+  return String(t||'').toLowerCase().replace(/[^a-z0-9]+/g,' ').trim();
+}
+
+function bookKey(b){
+  const n=isbn13(b.isbn13||b.isbn||'');
+  if(n)return 'isbn:'+n;
+  const rawIsbn=String(b.isbn13||b.isbn||'').replace(/[^0-9X]/gi,'');
+  if(rawIsbn.length>=9)return 'raw:'+rawIsbn;
+  const t=normTitle(b.title);
+  return t?'title:'+t:'id:'+b.id;
+}
+
+function ensureBookMeta(b,defaultHouse){
+  if(!b.id)b.id=uid();
+  if(!b.household)b.household=defaultHouse||'Main household';
+  if(!b.condition)b.condition='Good';
+  if(b.currency===undefined||!b.currency)b.currency='USD';
+}
+
+/* Parse & validate .axm */
+async function readAxmFile(file){
+  const text=await file.text();
+  const data=JSON.parse(text);
+  if(data.format!=='AXM'||!data.records||Array.isArray(data.records)){
+    throw Error('Not a valid AXM container.');
+  }
+  data.library={id:uid(),name:'Main household',createdAt:now(),...(data.library||{})};
+  for(const k of ['books','editions','copies','authors','food']){
+    if(!Array.isArray(data.records[k]))data.records[k]=[];
+  }
+  for(const b of data.records.books){
+    ensureBookMeta(b,data.library.name);
+  }
+  return data;
+}
+
+/* Build duplicate groups: exact ISBN-13, raw ISBN, or normalized title */
+function getDuplicateGroups(){
+  if(!doc)return[];
+  const groups=new Map();
+  for(const b of doc.records.books){
+    const k=bookKey(b);
+    if(!groups.has(k))groups.set(k,[]);
+    groups.get(k).push(b);
+  }
+  return [...groups.entries()]
+    .filter(([,arr])=>arr.length>1)
+    .map(([key,books])=>({key,books}));
+}
+
+function getMissingPriceBooks(){
+  if(!doc)return[];
+  return doc.records.books.filter(b=>{
+    const v=Number(b.value);
+    return !isFinite(v)||v<=0;
+  });
+}
+
+/* Merge a duplicate group into a single book, keeping highest price & household labels */
+function mergeGroup(books){
+  // Pick highest priced book as base for valuation, prefer richer metadata
+  const sortedByPrice=[...books].sort((a,b)=>(Number(b.value)||0)-(Number(a.value)||0));
+  const bestPriceBook=sortedByPrice[0];
+  const base=books.find(b=>b.title&&!String(b.title).startsWith('Unidentified'))||bestPriceBook;
+
+  const households=[...new Set(books.map(b=>b.household||doc.library.name||'Main household'))];
+  const conditions=[...new Set(books.map(b=>b.condition||'Good'))];
+  const maxVal=Number(bestPriceBook.value);
+  const keptValue=(isFinite(maxVal)&&maxVal>0)?maxVal:null;
+
+  // Preserve discrepancy breakdown on the surviving record
+  const existingAudit=base.discrepancies||[];
+  const entries=books.map(b=>({
+    id:b.id,
+    household:b.household||doc.library.name||'Main household',
+    isbn:b.isbn13||b.isbn||'',
+    condition:b.condition||'Good',
+    value:b.value!=null?Number(b.value):null,
+    currency:b.currency||'USD'
+  }));
+
+  const merged={
+    ...base,
+    value:keptValue,
+    currency:bestPriceBook.currency||base.currency||'USD',
+    valuation:bestPriceBook.valuation||base.valuation||null,
+    household:households.join(' + '),
+    households,
+    mergedCount:books.reduce((sum,b)=>sum+(Number(b.mergedCount)||1),0),
+    discrepancies:[...existingAudit,{mergedAt:now(),entries}]
+  };
+
+  // Update records.books and remap records.copies
+  const dropIds=new Set(books.map(b=>b.id).filter(id=>id!==merged.id));
+  doc.records.books=doc.records.books.filter(b=>!dropIds.has(b.id)).map(b=>b.id===merged.id?merged:b);
+  doc.records.copies=(doc.records.copies||[]).map(c=>dropIds.has(c.editionId)?{...c,editionId:merged.id}:c);
+  doc.records.editions=(doc.records.editions||[]).filter(e=>!dropIds.has(e.id));
+  return merged;
+}
+
+/* Price extraction helpers */
+function extractFirstDollar(text){
+  const m=String(text||'').match(/\$\s*(\d{1,5}(?:[.,]\d{1,2})?)/);
+  if(!m)return null;
+  const n=parseFloat(m[1].replace(',','.'));
+  return isFinite(n)&&n>0?n:null;
+}
+
+async function fetchGoogleBookPrice(b){
+  const n=isbn13(b.isbn13||b.isbn||'');
+  const queries=[];
+  if(n)queries.push('isbn:'+n);
+  if(b.title&&!String(b.title).startsWith('Unidentified')){
+    const q='intitle:'+encodeURIComponent(b.title)+(b.author?'+inauthor:'+encodeURIComponent(String(b.author).split(',')[0]):'');
+    queries.push(q);
+  }
+  for(const q of queries){
+    try{
+      const url=`https://www.googleapis.com/books/v1/volumes?q=${q}&maxResults=5`;
+      const res=await fetch(url);
+      if(!res.ok)continue;
+      const j=await res.json();
+      const items=j.items||[];
+      for(const it of items){
+        const S=it.saleInfo;
+        const p=S?.retailPrice||S?.listPrice;
+        if(p?.amount>0){
+          return{
+            price:Number(p.amount),
+            currency:p.currencyCode||'USD',
+            source:'Google Books API',
+            url:S.buyLink||it.volumeInfo?.infoLink||url
+          };
+        }
+      }
+    }catch(e){}
+  }
+  return null;
+}
+
+function applyPrice(b,price,currency,source,url){
+  b.value=Number(price);
+  b.currency=currency||'USD';
+  b.valuation={
+    marketReferenceValue:Number(price),
+    currency:b.currency,
+    method:source==='AbeBooks snippet'?'abebooks_first_price':'catalog_retail_reference',
+    observedPrices:[{
+      price:Number(price),
+      currency:b.currency,
+      condition:b.condition||'Good',
+      seller:source,
+      marketplace:source,
+      url:url||'',
+      shippingIncluded:false,
+      classification:'Observation',
+      enteredBy:'axm_audit_workbench'
+    }],
+    valuationConfidence:'low',
+    lastValuationCheckedAt:now().slice(0,10)
+  };
+}
+
+/* Render UI */
+function render(){
+  const hasDoc=!!doc;
+  $('#btn-export').disabled=!hasDoc;
+  if(!hasDoc){
+    $('#stats').innerHTML='';
+    $('#btn-dedupe-all').disabled=true;
+    $('#btn-scan-missing').disabled=true;
+    $('#view').innerHTML='<div class="empty">Load an <code>.axm</code> file above to review duplicates, label households, and scan missing prices.</div>';
+    return;
+  }
+
+  $('#house-name').value=doc.library.name||'';
+  const dups=getDuplicateGroups();
+  const missing=getMissingPriceBooks();
+  const totalBooks=doc.records.books.length;
+  const dupExtraCount=dups.reduce((s,g)=>s+g.books.length-1,0);
+
+  $('#stats').innerHTML=`
+    <span class="stat">${totalBooks} Books</span>
+    <span class="stat ${dups.length?'sun':''}">${dups.length} Duplicate Group${dups.length===1?'':'s'} (${dupExtraCount} extra)</span>
+    <span class="stat ${missing.length?'warn':''}">${missing.length} Missing Price${missing.length===1?'':'s'}</span>
+  `;
+
+  $('#btn-dedupe-all').disabled=dups.length===0;
+  $('#btn-scan-missing').disabled=missing.length===0;
+  $('#bar-dups').style.display=activeTab==='dups'?'flex':'none';
+  $('#bar-prices').style.display=activeTab==='prices'?'flex':'none';
+
+  document.querySelectorAll('#tabs button').forEach(btn=>btn.classList.toggle('on',btn.dataset.tab===activeTab));
+
+  const view=$('#view');
+  if(activeTab==='dups'){
+    if(!dups.length){
+      view.innerHTML='<div class="empty">No duplicate or similar ISBNs found. Your library is clean.</div>';
+      return;
+    }
+    view.innerHTML=dups.map((g,gi)=>{
+      const first=g.books[0];
+      const maxVal=Math.max(0,...g.books.map(b=>Number(b.value)||0));
+      return `<div class="item dup">
+        <div class="item-head">
+          <div>
+            <b class="t">${esc(first.title||'Untitled')}</b>
+            <small>${esc(first.author||'Unknown author')} · Match key: <code>${esc(g.key)}</code> <span class="badge sun">${g.books.length} copies</span></small>
+          </div>
+          <div style="display:flex;gap:8px;align-items:center">
+            <span class="val">${maxVal>0?'Keep: $'+maxVal.toFixed(2):'No price'}</span>
+            <button type="button" class="primary" data-merge="${gi}">Merge Group</button>
+          </div>
+        </div>
+        ${g.books.map(b=>`
+          <div class="disc-row">
+            <label class="inline">Household Label
+              <input type="text" data-id="${esc(b.id)}" data-field="household" value="${esc(b.household||doc.library.name)}">
+            </label>
+            <label class="inline">Condition
+              <select data-id="${esc(b.id)}" data-field="condition">
+                ${['New','Like New','Very Good','Good','Acceptable','Poor','Unknown'].map(c=>`<option ${(b.condition||'Good')===c?'selected':''}>${c}</option>`).join('')}
+              </select>
+            </label>
+            <label class="inline">Price (${esc(b.currency||'USD')})
+              <input type="number" step="any" min="0" data-id="${esc(b.id)}" data-field="value" value="${b.value!=null?esc(b.value):''}" placeholder="0.00">
+            </label>
+            <button type="button" class="danger" data-del="${esc(b.id)}" title="Delete this copy">Remove</button>
+          </div>
+        `).join('')}
+      </div>`;
+    }).join('');
+  }else if(activeTab==='prices'){
+    if(!missing.length){
+      view.innerHTML='<div class="empty">Every book in this .axm file has a price listed.</div>';
+      return;
+    }
+    view.innerHTML=missing.map(b=>{
+      const isbn=esc(b.isbn13||b.isbn||'');
+      const abeUrl=`https://www.abebooks.com/servlet/SearchResults?isbn=${encodeURIComponent(b.isbn13||b.isbn||'')}`;
+      const gUrl=`https://www.google.com/search?q=${encodeURIComponent((b.isbn13||b.isbn||b.title)+' book price')}`;
+      return `<div class="item miss">
+        <div class="item-head">
+          <div>
+            <b class="t">${esc(b.title||'Untitled')}</b>
+            <small>${esc(b.author||'Unknown author')} · ISBN: ${isbn||'none'} <span class="badge">${esc(b.household||doc.library.name)}</span></small>
+          </div>
+          <div class="row" style="margin:0">
+            <a class="btn" target="_blank" rel="noopener" href="${abeUrl}">AbeBooks</a>
+            <a class="btn" target="_blank" rel="noopener" href="${gUrl}">Google</a>
+          </div>
+        </div>
+        <div class="row" style="margin-top:8px">
+          <input type="text" data-paste="${esc(b.id)}" placeholder="Paste AbeBooks/Google text with $ price (e.g. US$ 14.50) or enter price" style="flex:1;min-width:200px">
+          <button type="button" class="primary" data-apply="${esc(b.id)}">Save Price</button>
+          <button type="button" data-gscan="${esc(b.id)}">Check Google Books</button>
+        </div>
+      </div>`;
+    }).join('');
+  }else{
+    view.innerHTML=doc.records.books.map(b=>`
+      <div class="item">
+        <div class="item-head">
+          <div>
+            <b class="t">${esc(b.title||'Untitled')}</b>
+            <small>${esc(b.author||'Unknown author')} · ISBN: ${esc(b.isbn13||b.isbn||'—')} · <span class="badge">${esc(b.household||doc.library.name)}</span> <span class="badge sun">${esc(b.condition||'Good')}</span></small>
+          </div>
+          <span class="val">${b.value!=null?esc((b.currency&&b.currency!=='USD'?b.currency+' ':'$')+Number(b.value).toFixed(2)):'No price'}</span>
+        </div>
+      </div>
+    `).join('')||'<div class="empty">No books in this .axm file.</div>';
+  }
+}
+
+/* Events */
+$('#house-name').addEventListener('input',e=>{
+  if(!doc)return;
+  const oldName=doc.library.name;
+  const next=e.target.value;
+  doc.library.name=next;
+  for(const b of doc.records.books){
+    if(!b.household||b.household===oldName)b.household=next;
+  }
+});
+
+$('#open-main').addEventListener('change',async e=>{
+  const file=e.target.files?.[0];e.target.value='';
+  if(!file)return;
+  try{
+    doc=await readAxmFile(file);
+    say(`Loaded "${doc.library.name}" (${doc.records.books.length} books).`);
+    render();
+  }catch(err){say('Load failed: '+err.message)}
+});
+
+$('#open-merge').addEventListener('change',async e=>{
+  const file=e.target.files?.[0];e.target.value='';
+  if(!file)return;
+  if(!doc)return say('Load your initial .axm file first, then merge additional houses.');
+  try{
+    const other=await readAxmFile(file);
+    const otherName=other.library.name||file.name.replace(/\.(axm|json)$/i,'');
+    for(const b of other.records.books){
+      ensureBookMeta(b,otherName);
+      doc.records.books.push(b);
+    }
+    for(const c of other.records.copies||[])doc.records.copies.push(c);
+    for(const ed of other.records.editions||[])doc.records.editions.push(ed);
+    for(const f of other.records.food||[])doc.records.food.push(f);
+    say(`Merged "${otherName}" (${other.records.books.length} books). Review duplicates below.`);
+    activeTab='dups';
+    render();
+  }catch(err){say('Merge failed: '+err.message)}
+});
+
+document.addEventListener('click',async e=>{
+  const t=e.target.closest('button');
+  if(!t)return;
+  if(t.dataset.tab){activeTab=t.dataset.tab;render();return}
+
+  if(t.id==='btn-dedupe-all'){
+    const dups=getDuplicateGroups();
+    if(!dups.length)return;
+    for(const g of dups)mergeGroup(g.books);
+    say(`Removed duplicates across ${dups.length} group(s), keeping the highest price and household labels.`);
+    render();
+    return;
+  }
+
+  if(t.dataset.merge!==undefined){
+    const dups=getDuplicateGroups();
+    const g=dups[Number(t.dataset.merge)];
+    if(g){mergeGroup(g.books);say(`Merged "${g.books[0].title}" (highest price kept).`);render()}
+    return;
+  }
+
+  if(t.dataset.del){
+    const id=t.dataset.del;
+    doc.records.books=doc.records.books.filter(b=>b.id!==id);
+    doc.records.copies=(doc.records.copies||[]).filter(c=>c.editionId!==id);
+    say('Removed duplicate copy.');
+    render();
+    return;
+  }
+
+  if(t.dataset.apply){
+    const id=t.dataset.apply;
+    const b=doc.records.books.find(x=>x.id===id);
+    const inp=document.querySelector(`input[data-paste="${CSS.escape(id)}"]`);
+    if(!b||!inp)return;
+    const raw=inp.value.trim();
+    const p=extractFirstDollar(raw)??(isFinite(parseFloat(raw))&&parseFloat(raw)>0?parseFloat(raw):null);
+    if(p==null)return alert('Enter a price or paste text containing a $ amount (e.g. $14.50).');
+    applyPrice(b,p,'USD','AbeBooks snippet',`https://www.abebooks.com/servlet/SearchResults?isbn=${encodeURIComponent(b.isbn13||b.isbn||'')}`);
+    say(`Saved $${p.toFixed(2)} for "${b.title}".`);
+    render();
+    return;
+  }
+
+  if(t.dataset.gscan){
+    const id=t.dataset.gscan;
+    const b=doc.records.books.find(x=>x.id===id);
+    if(!b)return;
+    t.textContent='Checking…';
+    const found=await fetchGoogleBookPrice(b);
+    if(found){
+      applyPrice(b,found.price,found.currency,found.source,found.url);
+      say(`Found ${found.currency} ${found.price.toFixed(2)} for "${b.title}".`);
+    }else{
+      say(`No Google Books retail price found for "${b.title}". Use the AbeBooks or Google button to paste a price.`);
+    }
+    render();
+    return;
+  }
+
+  if(t.id==='btn-scan-missing'){
+    const missing=getMissingPriceBooks();
+    if(!missing.length)return;
+    stopScan=false;
+    $('#btn-scan-missing').style.display='none';
+    $('#btn-scan-stop').style.display='inline-flex';
+    let foundCount=0;
+    for(let i=0;i<missing.length;i++){
+      if(stopScan)break;
+      const b=missing[i];
+      $('#scan-progress').textContent=`Scanning ${i+1} of ${missing.length}: ${b.title||b.isbn}`;
+      const res=await fetchGoogleBookPrice(b);
+      if(res){
+        applyPrice(b,res.price,res.currency,res.source,res.url);
+        foundCount++;
+      }
+      await new Promise(r=>setTimeout(r,200));
+    }
+    $('#btn-scan-missing').style.display='inline-flex';
+    $('#btn-scan-stop').style.display='none';
+    $('#scan-progress').textContent=stopScan?`Stopped. Found ${foundCount} price(s).`:`Done. Found ${foundCount} of ${missing.length} missing prices.`;
+    render();
+    return;
+  }
+
+  if(t.id==='btn-scan-stop'){stopScan=true;return}
+
+  if(t.id==='btn-export'&&doc){
+    try{
+      const out=structuredClone(doc);
+      let sha=null;
+      if(crypto.subtle){
+        const buf=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(JSON.stringify(out.records)));
+        sha=[...new Uint8Array(buf)].map(x=>x.toString(16).padStart(2,'0')).join('');
+      }
+      out.integrity={
+        ...(out.integrity||{}),
+        exportedAt:now(),
+        recordCounts:Object.fromEntries(Object.entries(out.records).map(([k,v])=>[k,Array.isArray(v)?v.length:0])),
+        recordsSha256:sha
+      };
+      const a=document.createElement('a');
+      const slug=(out.library.name||'household').toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'')||'household';
+      a.href=URL.createObjectURL(new Blob([JSON.stringify(out,null,2)],{type:'application/json'}));
+      a.download=`${slug}-audited.axm`;
+      a.click();
+      setTimeout(()=>URL.revokeObjectURL(a.href),1e4);
+      say(`Exported ${slug}-audited.axm.`);
+    }catch(err){say('Export failed: '+err.message)}
+  }
+});
+
+document.addEventListener('change',e=>{
+  const t=e.target;
+  if(!doc||!t.dataset.id||!t.dataset.field)return;
+  const b=doc.records.books.find(x=>x.id===t.dataset.id);
+  if(!b)return;
+  const f=t.dataset.field;
+  if(f==='value'){
+    const n=parseFloat(t.value);
+    b.value=(isFinite(n)&&n>0)?n:null;
+  }else{
+    b[f]=t.value;
+  }
+});
+
+render();
+</script>
+</body>
+</html>
