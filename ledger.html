@@ -15,6 +15,7 @@
   --accent:#3a6b4c;
   --accent-soft:#d5e6d1;
   --sun:#9c6644;
+  --sun-soft:#f6e8dc;
   --warn:#a44a3f;
   --shadow:0 6px 20px rgba(31,51,38,0.07);
   color-scheme:light;
@@ -47,7 +48,19 @@ main{
   main{margin:10px;padding:14px 16px;border-radius:14px}
 }
 h1,h2,b.t{font-family:"Iowan Old Style",Palatino,Georgia,serif;font-weight:600;color:var(--ink)}
-h1{margin:0 0 12px;font-size:1.65rem;letter-spacing:-0.01em}
+.hdr{display:flex;align-items:baseline;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-bottom:10px}
+h1{margin:0;font-size:1.65rem;letter-spacing:-0.01em}
+#home-name{
+  font-size:13px;
+  font-weight:600;
+  color:var(--accent);
+  background:var(--accent-soft);
+  border:1px solid rgba(58,107,76,0.25);
+  border-radius:999px;
+  padding:3px 11px;
+  cursor:pointer;
+}
+#home-name:hover{background:#c6ddc0}
 h2{margin:0 0 10px;font-size:1.3rem}
 input,select,textarea,button,.btn{
   font:inherit;
@@ -89,14 +102,26 @@ button:hover,.btn:hover{background:var(--accent-soft);border-color:var(--accent)
   cursor:pointer;
   transition:background .15s ease,border-color .15s ease,transform .1s ease,box-shadow .15s ease;
 }
+.item.dup{border-color:rgba(156,102,68,0.55);background:#fcfaf6}
 .item:hover{background:var(--card-hover);border-color:var(--accent);box-shadow:0 3px 10px rgba(31,51,38,0.06);transform:translateY(-1px)}
 .item img{width:44px;height:64px;object-fit:cover;border-radius:6px;box-shadow:0 2px 6px rgba(31,51,38,0.12);flex-shrink:0}
 .item div{flex:1;min-width:0}
 b.t{font-size:1.05rem;display:block;line-height:1.25}
 small{color:var(--mute);display:block;font-size:12.5px}
 .badge{display:inline-block;background:var(--accent-soft);color:var(--accent);padding:1px 7px;border-radius:999px;font-size:11.5px;font-weight:600;margin-left:4px}
+.badge.dup{background:var(--sun-soft);color:var(--sun);border:1px solid rgba(156,102,68,0.3)}
 .warn{color:var(--warn);font-weight:600}
 .val{font-variant-numeric:tabular-nums;white-space:nowrap;font-weight:600;color:var(--accent);font-size:15px}
+.audit-box{
+  background:var(--sun-soft);
+  border:1px solid rgba(156,102,68,0.4);
+  border-radius:12px;
+  padding:12px;
+  margin-bottom:14px;
+  font-size:13.5px;
+}
+.audit-box b{color:var(--sun)}
+.audit-box ul{margin:6px 0 0;padding-left:18px}
 
 /* Bottom logo FAB & slide-up submenu */
 #fab{
@@ -157,7 +182,10 @@ fieldset{border:1px solid var(--rule);border-radius:10px;margin:10px 0;padding:1
 legend{color:var(--accent);font-size:13px;font-weight:600;padding:0 6px}
 details summary{cursor:pointer;color:var(--accent);font-size:14px;font-weight:500;margin-top:10px}
 </style></head><body><main>
-<h1>AXM household ledger</h1>
+<div class="hdr">
+  <h1>AXM household ledger</h1>
+  <button type="button" id="home-name" title="Click to rename this household / library">My household</button>
+</div>
 <input id="q" type="search" placeholder="Search title, author, subject, description…">
 <div id="msg" role="status"></div>
 <div id="status-bar"><div id="totals"></div><span id="view-note"></span></div>
@@ -193,7 +221,12 @@ details summary{cursor:pointer;color:var(--accent);font-size:14px;font-weight:50
       <button type="button" data-x="axm">Export .axm</button>
       <button type="button" data-x="json">JSON backup</button>
     </div>
-    <div class="row" style="margin:6px 0 0"><button type="button" data-x="rag" style="width:100%">RAG export</button></div>
+    <div class="row" style="margin:6px 0 0">
+      <button type="button" id="m-dedupe" style="width:100%">Remove Duplicates</button>
+    </div>
+    <div class="row" style="margin:6px 0 0">
+      <button type="button" data-x="rag" style="width:100%">RAG export</button>
+    </div>
   </div>
 </div>
 
@@ -207,6 +240,7 @@ const web=u=>/^https?:\/\//i.test(u||'')?u:'';
 const blank=()=>({format:'AXM',formatVersion:'1.0.0',engineVersion:'1.0.0',module:'household',moduleVersion:'1.0.0',library:{id:uid(),name:'My household',createdAt:now()},sources:[],records:{books:[],editions:[],copies:[],authors:[],food:[]},extensions:{},integrity:{}});
 let state={doc:blank(),shared:[]},filter='Everything',category='',db,scanner=null,seen={},cur=null,sampleSeed=Math.random(),sampleOrder=new Map();
 const say=t=>{const m=$('#msg');if(m)m.textContent=t};
+const scanSay=t=>{const m=$('#scanmsg');if(m)m.textContent=t};
 
 function save(){
   try{
@@ -231,6 +265,17 @@ try{
   };
   r.onerror=()=>say('Storage unavailable. Export before closing.');
 }catch(e){say('Storage unavailable. Export before closing.')}
+
+/* Household / library rename at top */
+$('#home-name').addEventListener('click',()=>{
+  const current=state.doc.library?.name||'My household';
+  const next=prompt('Name this household / library (shown at the top & used when sharing):',current);
+  if(next!==null&&next.trim()){
+    state.doc.library={...state.doc.library,name:next.trim()};
+    changed();
+    say('Library renamed to "'+next.trim()+'".');
+  }
+});
 
 /* FAB submenu toggle */
 function toggleMenu(force){
@@ -354,14 +399,14 @@ async function addISBN(raw){
   const n=isbn13(raw);
   if(!n)return say('That is not a valid ISBN. Check the digits.');
   const books=state.doc.records.books;
-  const old=books.find(b=>isbn13(String(b.isbn||''))==n);
+  const old=books.find(b=>isbn13(String(b.isbn13||b.isbn||''))==n);
   if(old){
     if(confirm(`${old.title} is already in the ledger. Add another copy?`)){copy(old.id);changed()}
     return;
   }
   say('Looking up '+n+' & catalog price…');
   const{data,prov,catalogObs}=await lookup(n);
-  if(books.some(b=>isbn13(String(b.isbn||''))==n))return;
+  if(books.some(b=>isbn13(String(b.isbn13||b.isbn||''))==n))return;
   const b={
     id:uid(),
     title:'Unidentified book '+n,
@@ -396,14 +441,111 @@ async function addISBN(raw){
 }
 const copy=id=>state.doc.records.copies.push({id:uid(),editionId:id,acquiredRecordAt:now()});
 
-/* Display helpers */
+/* Physically remove duplicate ISBNs from state.doc and state.shared (keeps highest price) */
+function dedupeLibrary(silent){
+  const seenMap=new Map();
+  const getKey=b=>{
+    const n13=isbn13(String(b.isbn13||b.isbn||''));
+    if(n13)return 'isbn:'+n13;
+    const raw=String(b.isbn13||b.isbn||'').replace(/[^0-9X]/gi,'').toUpperCase();
+    if(raw.length>=10)return 'raw:'+raw;
+    return null;
+  };
+  const mergeMeta=(winner,dup)=>{
+    if(Number(dup.value)>(Number(winner.value)||0)){
+      winner.value=Number(dup.value);
+      winner.currency=dup.currency||winner.currency||'USD';
+      if(dup.valuation)winner.valuation=dup.valuation;
+    }
+    for(const k of ['cover','author','publisher','description','categories','publicationDate']){
+      if((!winner[k]||winner[k].length===0)&&dup[k])winner[k]=dup[k];
+    }
+  };
+
+  let removed=0;
+  // 1. Dedupe main household library
+  const keptBooks=[];
+  const docCopies=state.doc.records.copies||[];
+  for(const b of state.doc.records.books||[]){
+    const key=getKey(b);
+    if(!key){keptBooks.push(b);continue}
+    if(!seenMap.has(key)){
+      seenMap.set(key,b);
+      keptBooks.push(b);
+    }else{
+      const winner=seenMap.get(key);
+      mergeMeta(winner,b);
+      for(const c of docCopies){if(c.editionId===b.id)c.editionId=winner.id}
+      removed++;
+    }
+  }
+  state.doc.records.books=keptBooks;
+
+  // 2. Remove duplicates from shared libraries (against main + earlier shared libs)
+  for(const sDoc of state.shared){
+    const keptShared=[];
+    for(const b of sDoc.records.books||[]){
+      const key=getKey(b);
+      if(!key){keptShared.push(b);continue}
+      if(!seenMap.has(key)){
+        seenMap.set(key,b);
+        keptShared.push(b);
+      }else{
+        const winner=seenMap.get(key);
+        mergeMeta(winner,b);
+        removed++;
+      }
+    }
+    sDoc.records.books=keptShared;
+  }
+
+  changed();
+  if(!silent){
+    say(removed?`Removed ${removed} duplicate book${removed===1?'':'s'} (highest price kept).`:'No duplicate ISBNs found.');
+  }
+  return removed;
+}
+
+/* Display helpers + ISBN duplicate detection */
 const days=f=>f.expirationDate?Math.round((new Date(f.expirationDate+'T00:00')-new Date().setHours(0,0,0,0))/864e5):null;
 const gone=f=>['Consumed','Discarded'].includes(f.status);
-function all(){
+const countCopies=(doc,id)=>(doc.records.copies||[]).filter(c=>c.editionId==id).length||1;
+
+function allRaw(){
   return[{doc:state.doc},...state.shared.map(doc=>({doc,ro:1}))]
-    .flatMap(({doc,ro})=>['books','food'].flatMap(type=>(doc.records[type]||[]).map(r=>({r,type,ro,doc,owner:doc.library?.name||'Shared'}))));
+    .flatMap(({doc,ro})=>['books','food'].flatMap(type=>(doc.records[type]||[]).map(r=>({r,type,ro,doc,owner:doc.library?.name||'Shared',copies:type==='books'?countCopies(doc,r.id):1}))));
 }
-const count=x=>x.type=='books'?(x.doc.records.copies||[]).filter(c=>c.editionId==x.r.id).length||1:1;
+
+function all(){
+  const raw=allRaw();
+  const byIsbn=new Map();
+  const merged=[];
+  for(const x of raw){
+    if(x.type!=='books'){merged.push({...x,dupSources:[],isDuplicate:false,totalCopies:1,displayValue:x.r.value,displayCurrency:x.r.currency||'USD'});continue}
+    const key=isbn13(String(x.r.isbn13||x.r.isbn||''))||String(x.r.isbn13||x.r.isbn||'').trim();
+    if(!key){merged.push({...x,dupSources:[x],isDuplicate:false,totalCopies:x.copies,displayValue:x.r.value,displayCurrency:x.r.currency||'USD'});continue}
+    if(!byIsbn.has(key)){
+      const entry={...x,dupSources:[x],isDuplicate:false,totalCopies:x.copies,displayValue:Number(x.r.value)||null,displayCurrency:x.r.currency||'USD'};
+      byIsbn.set(key,entry);
+      merged.push(entry);
+    }else{
+      const entry=byIsbn.get(key);
+      entry.dupSources.push(x);
+      entry.isDuplicate=true;
+      entry.totalCopies+=x.copies;
+      const candVal=Number(x.r.value);
+      const curVal=Number(entry.displayValue);
+      if(isFinite(candVal)&&candVal>0&&(!isFinite(curVal)||candVal>curVal)){
+        entry.displayValue=candVal;
+        entry.displayCurrency=x.r.currency||'USD';
+      }
+      if(entry.ro&&!x.ro){
+        entry.r=x.r;entry.doc=x.doc;entry.ro=0;entry.owner=x.owner;
+      }
+    }
+  }
+  return merged;
+}
 
 function getRandomRank(id){
   const key=id+'::'+sampleSeed;
@@ -412,33 +554,40 @@ function getRandomRank(id){
 }
 
 function render(){
+  $('#home-name').textContent=state.doc.library?.name||'My household';
   const mf=$('#menu-filters');
   if(mf){
-    mf.innerHTML=['Everything','Books','Refrigerator','Expiring soon']
+    mf.innerHTML=['Everything','Books','Duplicates','Refrigerator','Expiring soon']
       .map(f=>`<button type="button" data-f="${f}" class="${f==filter?'on':''}">${f}</button>`).join('');
   }
+  const mergedAll=all();
   const catSel=$('#cat');
   if(catSel){
-    const cats=[...new Set(all().map(x=>x.r.category).filter(Boolean))].sort();
+    const cats=[...new Set(mergedAll.map(x=>x.r.category).filter(Boolean))].sort();
     catSel.innerHTML=`<option value="">All categories</option>`+cats.map(c=>`<option ${c==category?'selected':''}>${esc(c)}</option>`).join('');
   }
 
   const q=$('#q').value.trim().toLowerCase();
-  const rank=r=>[r.title||r.name,r.description,r.author||r.brand,[r.category,r.categories,r.subjects,r.condition].join(' '),JSON.stringify(r)]
-    .findIndex(v=>String(v||'').toLowerCase().includes(q));
+  const rank=x=>{
+    const r=x.r;
+    const owners=x.dupSources?.map(s=>s.owner).join(' ')||x.owner;
+    return[r.title||r.name,r.description,r.author||r.brand,[r.category,r.categories,r.subjects,r.condition,owners].join(' '),JSON.stringify(r)]
+      .findIndex(v=>String(v||'').toLowerCase().includes(q));
+  };
 
-  const fullList=all().filter(x=>{
+  const fullList=mergedAll.filter(x=>{
     const d=days(x.r);
     return(filter!='Books'||x.type=='books')
+      &&(filter!='Duplicates'||x.isDuplicate)
       &&(filter!='Refrigerator'||x.type=='food')
       &&(filter!='Expiring soon'||(x.type=='food'&&!gone(x.r)&&d!==null&&d<=7))
       &&(!category||x.r.category==category)
-      &&(!q||rank(x.r)>=0);
+      &&(!q||rank(x)>=0);
   });
 
   let rows=fullList;
   if(q){
-    rows.sort((a,b)=>rank(a.r)-rank(b.r));
+    rows.sort((a,b)=>rank(a)-rank(b));
     $('#view-note').textContent=`${rows.length} match${rows.length===1?'':'es'}`;
   }else if(filter==='Everything'&&!category){
     const expiring=fullList.filter(x=>x.type==='food'&&!gone(x.r)&&days(x.r)!==null&&days(x.r)<=7)
@@ -454,24 +603,30 @@ function render(){
 
   const tot={};
   for(const x of fullList){
-    const v=Number(x.r.value);
+    const v=Number(x.displayValue??x.r.value);
     if(v&&!gone(x.r)){
-      const k=(x.r.category||'Uncategorized')+' ('+(x.r.currency||'USD')+')';
-      tot[k]=(tot[k]||0)+v*count(x);
+      const curCode=x.displayCurrency||x.r.currency||'USD';
+      const k=(x.r.category||'Uncategorized')+' ('+curCode+')';
+      tot[k]=(tot[k]||0)+v*(x.totalCopies||1);
     }
   }
   $('#totals').innerHTML=Object.entries(tot).map(([k,v])=>`<small class="val">${esc(k)}: ${v.toFixed(2)}</small>`).join('');
 
   $('#list').innerHTML=rows.map(x=>{
     const r=x.r,d=days(r),img=safeImg(r.cover);
-    return`<div class="item" tabindex="0" data-id="${esc(r.id)}" data-lib="${esc(x.doc.library?.id)}">
+    const val=x.displayValue??r.value;
+    const curCode=x.displayCurrency||r.currency||'USD';
+    const ownerLabel=x.isDuplicate
+      ? [...new Set(x.dupSources.map(s=>s.owner))].join(' + ')
+      : (x.ro?'Owned by '+x.owner+' (read-only)':'');
+    return`<div class="item${x.isDuplicate?' dup':''}" tabindex="0" data-id="${esc(r.id)}" data-lib="${esc(x.doc.library?.id)}">
       ${img?`<img src="${esc(img)}" alt="">`:''}
       <div>
         <b class="t">${esc(r.title||r.name)}</b>
-        <small>${esc(r.author||r.brand)}${count(x)>1?' × '+count(x):''}${x.type==='books'&&r.condition?`<span class="badge">${esc(r.condition)}</span>`:''}${x.ro?' · Owned by '+esc(x.owner)+' (read-only)':''}</small>
+        <small>${esc(r.author||r.brand)}${x.totalCopies>1?' × '+x.totalCopies:''}${x.type==='books'&&r.condition?`<span class="badge">${esc(r.condition)}</span>`:''}${x.isDuplicate?`<span class="badge dup">Duplicate · ${x.dupSources.length} libs</span>`:''}${ownerLabel?' · '+esc(ownerLabel):''}</small>
         ${x.type==='food'&&d!==null?`<small class="${d<=7?'warn':''}">${gone(r)?r.status:d<0?'Expired':d==0?'Expires today':'Expires in '+d+' days'}</small>`:''}
       </div>
-      <span class="val">${r.value!=null?esc((r.currency&&r.currency!='USD'?r.currency+' ':'$')+Number(r.value).toFixed(2)):''}</span>
+      <span class="val">${val!=null?esc((curCode!='USD'?curCode+' ':'$')+Number(val).toFixed(2)):''}</span>
     </div>`;
   }).join('')||'<p style="color:var(--mute);text-align:center;padding:26px 0">Nothing here yet. Tap the leaf button below to scan a book or open the menu.</p>';
 }
@@ -485,10 +640,63 @@ function show(html){
 const field=(k,l,v,t='text')=>`<label>${l}<input name="${k}" type="${t}" value="${esc(Array.isArray(v)?v.join(', '):v)}" ${t=='number'?'step="any" min="0"':''}></label>`;
 function addMenu(){
   show(`<h2>Add to ledger</h2>
-  <div class="row"><button type="button" id="cam" class="primary">Scan barcodes</button><button type="button" id="food">Add food</button></div>
+  <div class="row">
+    <button type="button" id="cam" class="primary">Scan live</button>
+    <button type="button" id="force-cap">Force capture</button>
+    <button type="button" id="food">Add food</button>
+  </div>
+  <input type="file" id="force-file" accept="image/*" capture="environment" hidden>
   <div id="reader"></div>
   <form id="manual">${field('isbn','Or type an ISBN','')}<div class="row"><button class="primary">Add book</button></div></form>
   <p id="scanmsg" role="status"></p>`);
+}
+
+/* Decode an image File (from live frame snapshot OR native camera capture) */
+async function decodeBarcodeFile(file){
+  if(!file)return;
+  if(!window.Html5Qrcode)return scanSay('Scanner library did not load. Type the ISBN.');
+  scanSay('Reading barcode photo…');
+  try{
+    const tempId='tmp-scan-'+Date.now();
+    const holder=document.createElement('div');
+    holder.id=tempId;holder.style.display='none';document.body.appendChild(holder);
+    const reader=new Html5Qrcode(tempId,{formatsToSupport:[Html5QrcodeSupportedFormats.EAN_13],verbose:false});
+    try{
+      const code=await reader.scanFile(file,false);
+      if(!isbn13(code)){
+        scanSay('Barcode read ('+code+'), but it is not a valid ISBN. Try a clearer photo.');
+      }else{
+        navigator.vibrate?.(80);
+        await addISBN(code);
+        scanSay($('#msg').textContent);
+      }
+    }finally{
+      try{reader.clear()}catch(e){}
+      holder.remove();
+    }
+  }catch(e){
+    scanSay('Could not read a barcode in that photo. Try moving closer with better light, or type the ISBN.');
+  }
+}
+
+/* Force capture: grab live video frame if active, otherwise open native camera */
+async function forceCapture(){
+  const video=$('#reader video');
+  if(video&&video.readyState>=2&&video.videoWidth>0&&video.videoHeight>0){
+    try{
+      const canvas=document.createElement('canvas');
+      canvas.width=video.videoWidth;
+      canvas.height=video.videoHeight;
+      canvas.getContext('2d').drawImage(video,0,0,canvas.width,canvas.height);
+      const blob=await new Promise(res=>canvas.toBlob(res,'image/png',0.95));
+      if(!blob)throw Error('snapshot failed');
+      const file=new File([blob],'barcode-capture.png',{type:'image/png'});
+      await decodeBarcodeFile(file);
+      return;
+    }catch(e){}
+  }
+  const fi=$('#force-file');
+  if(fi)fi.click();
 }
 
 async function scan(){
@@ -503,15 +711,15 @@ async function scan(){
         navigator.vibrate?.(80);
         try{scanner?.pause(true)}catch(e){}
         await addISBN(code);
-        const m=$('#scanmsg');if(m)m.textContent=$('#msg').textContent;
+        scanSay($('#msg').textContent);
         seen[code]=Date.now();
         try{scanner?.resume()}catch(e){}
       }catch(err){say('Scan error: '+(err?.message||'try again'))}
     });
+    scanSay('Camera active. Tap "Force capture" anytime if autofocus won\'t lock.');
   }catch(e){
     scanner=null;
-    const m=$('#scanmsg');
-    if(m)m.textContent='Camera unavailable. Open this page over HTTPS and allow camera access, or type the ISBN.';
+    scanSay('Camera unavailable. Tap "Force capture" to use your phone camera, or type the ISBN.');
   }
 }
 async function stop(){
@@ -524,12 +732,16 @@ const CONDITIONS=['New','Like New','Very Good','Good','Acceptable','Poor','Unkno
 const BF=[['title','Title'],['author','Author'],['publisher','Publisher'],['publicationDate','Publication date'],['copyrightYears','Copyright years'],['edition','Edition'],['format','Format'],['pages','Pages'],['category','Category'],['categories','All categories'],['subjects','Subjects'],['themes','Themes'],['description','Description'],['specialNotes','Special notes'],['value','Current value','number']];
 const FF=[['title','Item name'],['brand','Brand'],['category','Category'],['quantity','Quantity'],['unit','Unit'],['purchaseDate','Purchased','date'],['expirationDate','Expires or use by','date'],['bestBeforeDate','Best before','date'],['openedDate','Opened','date'],['storageLocation','Storage location'],['value','Current value','number']];
 
-function edit(r,type,ro){
+function edit(r,type,ro,entry){
   cur={r,type,isNew:!r.id};
-  if(ro)return show(`<h2>${esc(r.title||r.name)}</h2><pre style="white-space:pre-wrap;overflow-wrap:anywhere">${esc(JSON.stringify(r,null,2))}</pre>`);
+  const dupHtml=entry?.isDuplicate
+    ? `<div class="audit-box"><b>Duplicate Flag — Merged across ${entry.dupSources.length} libraries</b><br>Showing highest price: <strong>${esc(entry.displayCurrency)} ${entry.displayValue!=null?Number(entry.displayValue).toFixed(2):'—'}</strong><ul>${entry.dupSources.map(s=>`<li>${esc(s.owner)} — ${esc(s.r.condition||'Unknown')} — ${s.r.value!=null?esc((s.r.currency||'USD')+' '+Number(s.r.value).toFixed(2)):'no price'}</li>`).join('')}</ul></div>`
+    : '';
+  if(ro)return show(`<h2>${esc(r.title||r.name)}</h2>${dupHtml}<pre style="white-space:pre-wrap;overflow-wrap:anywhere">${esc(JSON.stringify(r,null,2))}</pre>`);
   const book=type=='books',v=r.valuation;
   const abeUrl=`https://www.abebooks.com/servlet/SearchResults?isbn=${encodeURIComponent(r.isbn13||r.isbn||'')}`;
   show(`<h2>${esc(r.title||'New food item')}</h2>
+  ${dupHtml}
   <form id="edit">
     ${book?`<label>Condition<select name="condition">${CONDITIONS.map(c=>`<option ${(r.condition||'Good')===c?'selected':''}>${c}</option>`).join('')}</select></label>`:''}
     ${(book?BF:FF).map(([k,l,t])=>field(k,l,r[k]??(k=='title'?r.name:'')??'',t)).join('')}
@@ -561,7 +773,7 @@ document.addEventListener('submit',e=>{
   e.preventDefault();
   const f=e.target,d=Object.fromEntries(new FormData(f)),{r,type,isNew}=cur||{};
   if(f.id=='manual'){
-    addISBN(d.isbn).then(()=>{const m=$('#scanmsg');if(m)m.textContent=$('#msg').textContent});
+    addISBN(d.isbn).then(()=>scanSay($('#msg').textContent));
     f.reset();return;
   }
   if(f.id=='price'){
@@ -592,8 +804,10 @@ document.addEventListener('click',async e=>{
   else if(t.id=='m-add'){toggleMenu(false);addMenu()}
   else if(t.id=='m-food'){toggleMenu(false);await stop();edit({},'food')}
   else if(t.id=='m-shuffle'){sampleSeed=Math.random();sampleOrder.clear();filter='Everything';category='';$('#q').value='';render();toggleMenu(false)}
+  else if(t.id=='m-dedupe'){toggleMenu(false);dedupeLibrary(false)}
   else if(d.close!==undefined)$('#dlg').close();
   else if(t.id=='cam')scan();
+  else if(t.id=='force-cap')forceCapture();
   else if(t.id=='food'){await stop();edit({},'food')}
   else if(t.id=='applyAbe'){
     const raw=$('#abePaste')?.value||'';
@@ -625,7 +839,7 @@ document.addEventListener('click',async e=>{
   else if(d.x){toggleMenu(false);download(d.x)}
   else if(item){
     const x=all().find(x=>x.r.id==item.dataset.id&&String(x.doc.library?.id)==item.dataset.lib);
-    if(x)edit(x.r,x.type,x.ro);
+    if(x)edit(x.r,x.type,x.ro,x);
   }
 });
 
@@ -634,6 +848,11 @@ $('#q').addEventListener('input',render);
 document.addEventListener('change',async e=>{
   const t=e.target;
   if(t.id=='cat'){category=t.value;return render()}
+  if(t.id=='force-file'&&t.files?.[0]){
+    const file=t.files[0];t.value='';
+    await decodeBarcodeFile(file);
+    return;
+  }
   if(t.type!='file'||!t.files?.[0])return;
   try{
     const doc=JSON.parse(await t.files[0].text());
@@ -645,11 +864,14 @@ document.addEventListener('change',async e=>{
       const R=state.doc.records;
       if((R.books.length||R.food.length)&&!confirm('Replace the library on this device? Export it first if you need it.'))return;
       state.doc=doc;
+      changed();
+      say('Loaded '+t.files[0].name);
     }else{
       state.shared=[...state.shared.filter(s=>s.library.id!=doc.library.id),doc];
+      const removed=dedupeLibrary(true);
+      say(`Merged "${doc.library.name||'Shared'}" — removed ${removed} duplicate ISBN${removed===1?'':'s'} (highest price kept).`);
     }
     toggleMenu(false);
-    changed();say('Loaded '+t.files[0].name);
   }catch(err){say('Could not load the file: '+(err?.message||'invalid file'))}
   t.value='';
 });
@@ -661,7 +883,7 @@ async function download(kind){
     let sha=null;
     if(crypto.subtle){sha=[...new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(JSON.stringify(R))))].map(x=>x.toString(16).padStart(2,'0')).join('')}
     doc.integrity={...doc.integrity,exportedAt:now(),recordCounts:Object.fromEntries(Object.entries(R).map(([k,v])=>[k,v.length])),recordsSha256:sha};
-    const out=kind=='rag'?{generatedAt:now(),documents:all().map(x=>({id:x.r.id,libraryId:x.doc.library.id,owner:x.owner,type:x.type,text:Object.entries(x.r).filter(([k,v])=>v&&!['provenance','valuation','history','cover'].includes(k)).map(([k,v])=>k+': '+(typeof v=='object'?JSON.stringify(v):v)).join('\n'),valuation:x.r.valuation,provenance:x.r.provenance}))}:doc;
+    const out=kind=='rag'?{generatedAt:now(),documents:all().map(x=>({id:x.r.id,libraryId:x.doc.library.id,owner:x.owner,type:x.type,isDuplicate:x.isDuplicate,mergedLibraries:x.dupSources?.map(s=>s.owner),text:Object.entries(x.r).filter(([k,v])=>v&&!['provenance','valuation','history','cover'].includes(k)).map(([k,v])=>k+': '+(typeof v=='object'?JSON.stringify(v):v)).join('\n'),valuation:x.r.valuation,value:x.displayValue??x.r.value,provenance:x.r.provenance}))}:doc;
     const a=document.createElement('a');
     a.href=URL.createObjectURL(new Blob([JSON.stringify(out,null,2)],{type:'application/json'}));
     a.download=kind=='axm'?'household.axm':kind=='json'?'household-backup.json':'household-rag.json';
